@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f7fa">
+    <title>Order</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='favicon-180.png') }}">
+    <style>
+        /* Same colours as the staff screen. Change them here to restyle the page. */
+        :root {
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --ink: #1a1a1a;
+            --text: #2c3e50;
+            --muted: #8e8e93;
+            --line: #e8ecf1;
+            --line-strong: #dce1e8;
+            --soft: #eef1f5;
+            --blue: #4A90D9;
+            --blue-dark: #357ABD;
+            --blue-soft: rgba(74, 144, 217, 0.08);
+            --green: #27ae60;
+            --green-dark: #219a52;
+            --amber: #b9770e;
+            --red: #e74c3c;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            min-height: 100vh;
+            padding-bottom: 110px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; }
+        button:focus-visible, input:focus-visible { outline: 3px solid rgba(74, 144, 217, 0.4); outline-offset: 2px; }
+        .hidden { display: none !important; }
+        .wrap { max-width: 640px; margin: 0 auto; }
+
+        /* ---------- Header (scrolls away) ---------- */
+        .top {
+            max-width: 640px; margin: 0 auto;
+            padding: calc(28px + env(safe-area-inset-top)) 20px 6px;
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+        }
+        .brand-name { font-size: 1.6rem; font-weight: 500; letter-spacing: 0.5px; line-height: 1.2; }
+        .brand-sub { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+        .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+        .table-chip {
+            border: 1px solid var(--blue); color: var(--blue);
+            padding: 7px 16px; border-radius: 30px;
+            font-size: 0.78rem; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .my-orders {
+            color: var(--muted); font-size: 0.82rem; text-decoration: underline; text-underline-offset: 3px;
+        }
+
+        /* ---------- Language (globe) ---------- */
+        .top-row { display: flex; align-items: center; gap: 8px; }
+        .lang-wrap { position: relative; }
+        .lang-btn {
+            width: 34px; height: 34px; border-radius: 50%;
+            border: 1px solid var(--line-strong); background: var(--card); color: var(--muted);
+            display: grid; place-items: center;
+            transition: border-color 0.2s, color 0.2s;
+        }
+        .lang-btn svg { width: 18px; height: 18px; }
+        .lang-btn:hover, .lang-btn[aria-expanded="true"] { border-color: var(--blue); color: var(--blue); }
+        .lang-menu {
+            position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+            min-width: 190px; padding: 6px;
+            background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            animation: langIn 0.15s ease;
+        }
+        @keyframes langIn { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .lang-menu { animation: none; } }
+        .lang-opt {
+            width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 11px 12px; border-radius: 10px; text-align: left;
+            font-size: 0.95rem; color: var(--text); transition: background 0.2s;
+        }
+        .lang-opt:hover { background: var(--soft); }
+        .lang-opt svg { width: 16px; height: 16px; visibility: hidden; }
+        .lang-opt.on { color: var(--blue); font-weight: 600; }
+        .lang-opt.on svg { visibility: visible; }
+
+        .closed-banner {
+            max-width: 600px; margin: 12px auto 0; padding: 12px 16px;
+            background: #fff5f5; border: 1px solid #f5c6cb; color: #d63031;
+            border-radius: 12px; text-align: center; font-size: 0.9rem;
+        }
+
+        /* ---------- Sticky search + category tabs ---------- */
+        .sticky-bar {
+            position: sticky; top: 0; z-index: 20;
+            background: var(--bg);
+            padding: 12px 20px 0;
+        }
+        .search-wrapper { position: relative; }
+        .search-wrapper input {
+            width: 100%;
+            padding: 12px 44px;
+            border: 1px solid var(--line-strong); border-radius: 30px;
+            font-size: 1rem; outline: none; color: var(--ink);
+            background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") no-repeat 16px center;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-wrapper input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.1); }
+        .search-wrapper input::placeholder { color: #aaa; }
+        .search-wrapper input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+        .clear-search {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            width: 28px; height: 28px; border-radius: 50%;
+            color: #aaa; font-size: 1.3rem; line-height: 1;
+        }
+        .cats {
+            display: flex; gap: 4px; overflow-x: auto;
+            border-bottom: 1px solid var(--line-strong);
+            margin-top: 10px; scrollbar-width: none;
+        }
+        .cats::-webkit-scrollbar { display: none; }
+        .cat {
+            white-space: nowrap; padding: 10px 16px;
+            border-bottom: 2px solid transparent;
+            font-weight: 500; font-size: 0.95rem; color: #7f8c8d;
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .cat.on { color: var(--blue); border-bottom-color: var(--blue); }
+
+        /* ---------- Menu ---------- */
+        .section { padding: 22px 20px 0; }
+        .section h2 {
+            font-size: 0.78rem; font-weight: 600; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;
+        }
+        .item {
+            display: flex; gap: 14px; align-items: center; width: 100%; text-align: left;
+            background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+            padding: 16px 16px 16px 18px; margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+            transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+        }
+        .item:hover { border-color: var(--blue); box-shadow: 0 6px 20px rgba(74, 144, 217, 0.08); }
+        .item:active { transform: scale(0.99); }
+        .item-main { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+        /* Food photo on the left of each dish card */
+        .item-photo {
+            width: 92px; height: 92px; border-radius: 12px; flex-shrink: 0;
+            background: var(--soft); overflow: hidden;
+            display: grid; place-items: center; color: #b8c2cc;
+        }
+        .item-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .item-photo svg { width: 30px; height: 30px; }
+        .item.has-photo { padding: 12px 14px 12px 12px; align-items: stretch; }
+        .item.has-photo .item-add { align-self: flex-end; }
+        /* Big photo at the top of the options popup */
+        .sheet-photo {
+            position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 34vh;
+            background: var(--soft); border-radius: 20px 20px 0 0; overflow: hidden; flex-shrink: 0;
+        }
+        .sheet-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .sheet-photo .icon-btn {
+            position: absolute; top: 12px; right: 12px;
+            background: rgba(255, 255, 255, 0.92); color: #555;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+        }
+        .item-name { font-weight: 500; font-size: 1.02rem; line-height: 1.35; color: var(--ink); }
+        .item-code { font-family: monospace; font-size: 0.7rem; color: var(--blue); margin-left: 6px; }
+        .item-sub { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+        .item-price { margin-top: 8px; font-weight: 600; color: var(--text); font-size: 0.95rem; }
+        .item-price small { color: var(--muted); font-weight: 400; font-size: 0.78rem; margin-right: 2px; }
+        .item-price small.after { margin-right: 0; margin-left: 3px; }
+        .item-add {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            border: 1px solid var(--blue); color: var(--blue);
+            font-size: 1.25rem; font-weight: 300; display: grid; place-items: center;
+            transition: background 0.2s, color 0.2s;
+        }
+        .item:hover .item-add { background: var(--blue); color: #fff; }
+        .item-add.has { background: var(--blue); color: #fff; font-size: 0.9rem; font-weight: 600; }
+        .empty { text-align: center; color: var(--muted); padding: 48px 20px; font-size: 0.95rem; }
+
+        /* ---------- Bottom bar ---------- */
+        .cart-bar {
+            position: fixed; left: 50%; transform: translateX(-50%);
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            width: calc(100% - 32px); max-width: 608px; z-index: 30;
+            background: var(--blue); color: #fff; border-radius: 14px;
+            padding: 15px 18px; display: flex; align-items: center; gap: 12px;
+            font-weight: 600; box-shadow: 0 8px 20px rgba(74, 144, 217, 0.3);
+            transition: background 0.2s;
+        }
+        .cart-bar:hover { background: var(--blue-dark); }
+        .cart-bar .count {
+            background: rgba(255, 255, 255, 0.22); border-radius: 30px;
+            min-width: 26px; height: 26px; padding: 0 8px; display: grid; place-items: center; font-size: 0.85rem;
+        }
+        .cart-bar .label { flex: 1; text-align: left; }
+
+        /* ---------- Bottom sheets ---------- */
+        .backdrop {
+            position: fixed; inset: 0; z-index: 50;
+            background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+            display: flex; align-items: flex-end; justify-content: center;
+        }
+        .sheet {
+            background: var(--card); width: 100%; max-width: 560px; max-height: 88vh;
+            border-radius: 20px 20px 0 0; display: flex; flex-direction: column;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.1);
+            animation: sheetUp 0.22s ease;
+        }
+        @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+        .sheet-head {
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+            padding: 22px 22px 14px; border-bottom: 1px solid var(--line);
+        }
+        .sheet-head h2 { font-size: 1.2rem; font-weight: 500; line-height: 1.3; color: var(--ink); }
+        .muted { color: var(--muted); font-size: 0.88rem; margin-top: 3px; }
+        .icon-btn {
+            width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+            color: #999; font-size: 1.5rem; font-weight: 300; line-height: 1;
+            display: grid; place-items: center; transition: color 0.2s;
+        }
+        .icon-btn:hover { color: var(--red); }
+        .sheet-body { overflow-y: auto; padding: 4px 22px 16px; flex: 1; }
+        .sheet-foot {
+            border-top: 1px solid var(--line);
+            padding: 14px 22px calc(14px + env(safe-area-inset-bottom));
+            display: flex; gap: 12px; align-items: center;
+        }
+
+        .opt-group { padding: 16px 0 4px; }
+        .opt-title {
+            font-size: 0.78rem; font-weight: 600; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.8px;
+            margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+        }
+        .req {
+            font-size: 0.68rem; font-weight: 600; color: var(--amber); letter-spacing: 0.3px;
+            background: #fff7e6; padding: 3px 9px; border-radius: 20px; text-transform: none;
+        }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        /* Same pills as the staff order screen */
+        .chip {
+            padding: 9px 16px; border-radius: 20px;
+            background: var(--soft); color: var(--text);
+            font-size: 0.9rem; border: 1px solid transparent;
+            transition: background 0.2s, color 0.2s;
+        }
+        .chip.on { background: var(--blue); color: #fff; font-weight: 600; }
+        .chip.topping { background: #fff; border: 1px dashed #b0c4de; }
+        .chip.topping.on { background: var(--green); color: #fff; border-color: transparent; }
+        .chip .chip-price { opacity: 0.75; margin-left: 4px; font-size: 0.82rem; }
+
+        .stepper {
+            display: flex; align-items: center; gap: 2px;
+            border: 1px solid var(--line-strong); border-radius: 12px; padding: 3px;
+        }
+        .stepper button {
+            width: 36px; height: 36px; border-radius: 9px; color: var(--blue);
+            font-size: 1.2rem; transition: background 0.2s;
+        }
+        .stepper button:hover { background: var(--soft); }
+        .stepper span { min-width: 26px; text-align: center; font-weight: 600; }
+        .stepper.small button { width: 30px; height: 30px; font-size: 1rem; }
+
+        .primary-btn {
+            flex: 1; background: var(--blue); color: #fff; font-weight: 600;
+            padding: 15px 18px; border-radius: 12px; font-size: 1rem;
+            transition: background 0.2s, opacity 0.2s;
+        }
+        .primary-btn:hover { background: var(--blue-dark); }
+        .primary-btn.go { background: var(--green); }
+        .primary-btn.go:hover { background: var(--green-dark); }
+        .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .primary-btn.wide { width: 100%; flex: none; }
+        .form-error { color: var(--red); font-size: 0.88rem; min-height: 20px; padding-top: 10px; }
+
+        /* ---------- Cart lines ---------- */
+        .line { display: flex; gap: 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+        .line-main { flex: 1; min-width: 0; }
+        .line-name { font-weight: 500; }
+        .line-sub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+        .line-price { font-weight: 600; color: var(--blue); margin-top: 4px; font-size: 0.92rem; }
+        .cart-total-row {
+            display: flex; justify-content: space-between; align-items: baseline;
+            padding: 18px 0 6px; color: var(--text);
+        }
+        .cart-total-row strong { font-size: 1.5rem; font-weight: 600; color: var(--blue); }
+        .cart-note { color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+
+        /* ---------- After sending ---------- */
+        .done {
+            position: fixed; inset: 0; z-index: 60; background: var(--bg);
+            display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto;
+        }
+        .done-card {
+            width: 100%; max-width: 400px; text-align: center;
+            background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+            padding: 36px 26px 26px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+        }
+        .done-icon {
+            width: 64px; height: 64px; border-radius: 50%;
+            border: 2px solid var(--green); color: var(--green);
+            display: grid; place-items: center; margin: 0 auto 16px;
+        }
+        .done-icon svg { width: 30px; height: 30px; }
+        .done-card h2 { font-size: 1.35rem; font-weight: 500; margin-bottom: 6px; }
+        .done-card > p { color: var(--muted); margin-bottom: 22px; font-size: 0.92rem; line-height: 1.45; }
+        .status-list { text-align: left; margin-bottom: 20px; }
+        .status-row {
+            border: 1px solid var(--line); border-radius: 12px;
+            padding: 12px 14px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .status-row strong { font-weight: 500; }
+        /* Same small uppercase badges as the staff tables screen */
+        .pill {
+            font-size: 0.62rem; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase;
+            padding: 4px 10px; border-radius: 20px; color: #fff; white-space: nowrap;
+        }
+        .pill.pending { background: #f39c12; }
+        .pill.accepted, .pill.done { background: var(--green); }
+        .pill.rejected { background: var(--red); }
+
+        .fatal { text-align: center; padding: 70px 24px; }
+        .fatal h2 { font-weight: 500; font-size: 1.25rem; margin-bottom: 8px; }
+        .fatal p { color: var(--muted); margin-bottom: 22px; }
+
+        .toast {
+            position: fixed; left: 50%; transform: translateX(-50%);
+            bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 70;
+            background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 30px;
+            font-size: 0.88rem; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body data-token="{{ token }}">
+    <header class="top" id="top">
+        <div>
+            <div class="brand-name" id="brandName">Menu</div>
+            <div class="brand-sub" data-i18n="Order from your phone">Order from your phone</div>
+        </div>
+        <div class="top-right">
+            <div class="top-row">
+                <div class="table-chip hidden" id="tableChip"></div>
+                <!-- Language picker: English / 中文 / Bahasa Melayu -->
+                <div class="lang-wrap">
+                    <button type="button" class="lang-btn" id="langBtn" onclick="toggleLangMenu()"
+                            aria-haspopup="true" aria-expanded="false" aria-label="Language" data-i18n-aria="Language">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg>
+                    </button>
+                    <div class="lang-menu hidden" id="langMenu" role="menu">
+                        <button type="button" class="lang-opt" data-lang="en" role="menuitemradio" onclick="pickLang('en')">
+                            <span>English</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        </button>
+                        <button type="button" class="lang-opt" data-lang="zh" role="menuitemradio" onclick="pickLang('zh')">
+                            <span>中文</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        </button>
+                        <button type="button" class="lang-opt" data-lang="ms" role="menuitemradio" onclick="pickLang('ms')">
+                            <span>Bahasa Melayu</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <button id="myOrdersBtn" class="my-orders hidden" onclick="showDone(false)" data-i18n="My orders">My orders</button>
+        </div>
+    </header>
+    <div id="closedBanner" class="closed-banner hidden" data-i18n="We're not taking orders right now. Please ask our staff.">We're not taking orders right now. Please ask our staff.</div>
+
+    <div class="wrap">
+        <div class="sticky-bar hidden" id="stickyBar">
+            <div class="search-wrapper">
+                <input type="search" id="search" placeholder="Search the menu..." autocomplete="off" oninput="onSearch()" aria-label="Search the menu" data-i18n-ph="Search the menu..." data-i18n-aria="Search the menu">
+                <button type="button" class="clear-search hidden" id="clearSearch" onclick="clearSearch()" aria-label="Clear search" data-i18n-aria="Clear search">×</button>
+            </div>
+            <nav class="cats" id="cats" aria-label="Menu categories"></nav>
+        </div>
+        <main id="menu"><div class="empty" data-i18n="Loading menu…">Loading menu…</div></main>
+    </div>
+
+    <button id="cartBar" class="cart-bar hidden" onclick="openCart()">
+        <span class="count" id="cartCount">0</span>
+        <span class="label" data-i18n="View order">View order</span>
+        <span id="cartTotal"></span>
+    </button>
+
+    <!-- Item options -->
+    <div id="itemSheet" class="backdrop hidden" onclick="if (event.target === this) closeItemSheet()">
+        <div class="sheet" role="dialog" aria-modal="true" id="itemSheetInner"></div>
+    </div>
+
+    <!-- Cart -->
+    <div id="cartSheet" class="backdrop hidden" onclick="if (event.target === this) closeCart()">
+        <div class="sheet" role="dialog" aria-modal="true">
+            <div class="sheet-head">
+                <div><h2 data-i18n="Your order">Your order</h2><div class="muted" id="cartSheetTable"></div></div>
+                <button class="icon-btn" onclick="closeCart()" aria-label="Close" data-i18n-aria="Close">×</button>
+            </div>
+            <div class="sheet-body">
+                <div id="cartBody"></div>
+                <div class="cart-total-row"><span data-i18n="Total">Total</span><strong id="cartSheetTotal"></strong></div>
+                <div class="cart-note" data-i18n="Our staff will confirm your order before it goes to the kitchen.">Our staff will confirm your order before it goes to the kitchen.</div>
+                <div class="form-error" id="cartError"></div>
+            </div>
+            <div class="sheet-foot">
+                <button class="primary-btn go" id="submitBtn" onclick="submitOrder()">Send order</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- After sending -->
+    <div id="doneScreen" class="done hidden">
+        <div class="done-card">
+            <div class="done-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <h2 id="doneTitle">Order sent!</h2>
+            <p id="doneText">Our staff will confirm it in a moment.</p>
+            <div id="orderStatusList" class="status-list"></div>
+            <button class="primary-btn wide" onclick="hideDone()" data-i18n="Order more">Order more</button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        // The table's secret code is put on <body data-token="..."> by Flask
+        const TOKEN = document.body.dataset.token || '';
+        const API = '/api/customer/' + encodeURIComponent(TOKEN || '');
+        const STORE_KEY = 'okpos-cart-' + TOKEN;
+        const MAX_QTY = 20;
+        const state = {
+            menu: [], categories: [], groups: [],
+            currency: '$', table: '', name: '', open: true,
+            cart: [], submitted: []
+        };
+        let sheetItem = null;
+        let sheetSel = null;
+        let submitting = false;
+        let statusTimer = null;
+        let activeCat = -1;
+        let toastTimer = null;
+        let searchQuery = '';
+        let fatalArgs = null;      // last error screen, so it can be re-drawn in a new language
+        let doneJustSent = false;  // which version of the "after sending" screen is open
+
+        // ---------- small helpers ----------
+        function $(id) { return document.getElementById(id); }
+        function esc(text) {
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function money(n) { return state.currency + (Number(n) || 0).toFixed(2); }
+        function toast(msg) {
+            const t = $('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+        }
+        function loadStore() {
+            try {
+                const raw = sessionStorage.getItem(STORE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                state.cart = Array.isArray(data.cart) ? data.cart : [];
+                state.submitted = Array.isArray(data.submitted) ? data.submitted : [];
+            } catch (e) {}
+        }
+        function saveStore() {
+            try {
+                sessionStorage.setItem(STORE_KEY, JSON.stringify({ cart: state.cart, submitted: state.submitted }));
+            } catch (e) {}
+        }
+
+        // ---------- language ----------
+        // English is the key; each entry is [Chinese, Malay]. Menu dish
+        // names come from the menu itself and are not translated.
+        const LANGS = ['en', 'zh', 'ms'];
+        const LANG_KEY = 'okpos-customer-lang';
+        const I18N = {
+            "Order from your phone": ["用手机点餐", "Pesan dari telefon anda"],
+            "My orders": ["我的订单", "Pesanan saya"],
+            "Language": ["语言", "Bahasa"],
+            "We're not taking orders right now. Please ask our staff.": ["现在暂停接单，请询问我们的员工。", "Kami tidak menerima pesanan sekarang. Sila tanya kakitangan kami."],
+            "We're not taking orders right now": ["现在暂停接单", "Kami tidak menerima pesanan sekarang"],
+            "Search the menu...": ["搜索菜单...", "Cari menu..."],
+            "Search the menu": ["搜索菜单", "Cari menu"],
+            "Clear search": ["清除搜索", "Kosongkan carian"],
+            "Loading menu…": ["正在加载菜单…", "Memuatkan menu…"],
+            "View order": ["查看订单", "Lihat pesanan"],
+            "Your order": ["您的订单", "Pesanan anda"],
+            "Total": ["总计", "Jumlah"],
+            "Our staff will confirm your order before it goes to the kitchen.": ["我们的员工会先确认您的订单，再送到厨房。", "Kakitangan kami akan sahkan pesanan anda sebelum dihantar ke dapur."],
+            "Send order": ["发送订单", "Hantar pesanan"],
+            "Sending…": ["正在发送…", "Menghantar…"],
+            "Order sent!": ["订单已发送！", "Pesanan dihantar!"],
+            "Our staff will confirm it in a moment.": ["我们的员工马上会确认。", "Kakitangan kami akan sahkan sebentar lagi."],
+            "Your orders": ["您的订单", "Pesanan anda"],
+            "Order more": ["继续点餐", "Pesan lagi"],
+            "Close": ["关闭", "Tutup"],
+            "Add": ["加入", "Tambah"],
+            "Less": ["减少", "Kurang"],
+            "More": ["增加", "Lagi"],
+            "from": ["起", "dari"],
+            "Other": ["其他", "Lain-lain"],
+            "Food": ["食物", "Makanan"],
+            "Beverage": ["饮料", "Minuman"],
+            "Small": ["小", "Kecil"],
+            "Medium": ["中", "Sederhana"],
+            "Large": ["大", "Besar"],
+            "Standard": ["标准", "Standard"],
+            "Noodles": ["面类", "Mi"],
+            "Pick 1 or 2": ["选 1 或 2 种", "Pilih 1 atau 2"],
+            "Size": ["份量", "Saiz"],
+            "Add-ons": ["加料", "Tambahan"],
+            "Pick at least 1": ["至少选 1 样", "Pilih sekurang-kurangnya 1"],
+            "Please pick at least one noodle.": ["请至少选一种面。", "Sila pilih sekurang-kurangnya satu jenis mi."],
+            "Please pick at least one add-on.": ["请至少选一样加料。", "Sila pilih sekurang-kurangnya satu tambahan."],
+            "Please pick a size.": ["请选择份量。", "Sila pilih saiz."],
+            "Added to your order": ["已加入您的订单", "Ditambah ke pesanan anda"],
+            "Your order is empty.": ["您的订单是空的。", "Pesanan anda kosong."],
+            "The menu is empty right now. Please ask our staff.": ["菜单现在是空的，请询问我们的员工。", "Menu kosong sekarang. Sila tanya kakitangan kami."],
+            "No dishes match your search.": ["找不到相符的菜色。", "Tiada hidangan yang sepadan dengan carian anda."],
+            "This QR code is not valid any more.": ["这个二维码已经失效。", "Kod QR ini tidak sah lagi."],
+            "Please ask our staff for help.": ["请向我们的员工求助。", "Sila minta bantuan kakitangan kami."],
+            "Please ask our staff for a new one.": ["请向我们的员工要一个新的。", "Sila minta yang baharu daripada kakitangan kami."],
+            "Could not load the menu.": ["菜单加载失败。", "Menu tidak dapat dimuatkan."],
+            "Check your internet connection and try again.": ["请检查网络连接，然后再试一次。", "Semak sambungan internet anda dan cuba lagi."],
+            "Try again": ["再试一次", "Cuba lagi"],
+            "Could not send your order. Please try again or ask our staff.": ["订单发送失败。请再试一次或询问我们的员工。", "Pesanan tidak dapat dihantar. Sila cuba lagi atau tanya kakitangan kami."],
+            "No connection. Please check your internet and try again.": ["没有网络。请检查网络后再试一次。", "Tiada sambungan. Sila semak internet anda dan cuba lagi."],
+            "Waiting for staff": ["等待员工确认", "Menunggu kakitangan"],
+            "Sent to kitchen": ["已送到厨房", "Dihantar ke dapur"],
+            "Received": ["已收到", "Diterima"],
+            "Not accepted, please ask staff": ["未被接受，请询问员工", "Tidak diterima, sila tanya kakitangan"],
+            // Messages that come back from the server
+            "Something is wrong with your order. Please try again.": ["您的订单有问题，请再试一次。", "Ada masalah dengan pesanan anda. Sila cuba lagi."],
+            "An item in your order is no longer on the menu. Please remove it and try again.": ["您订单里有一样东西已经不在菜单上了。请删除后再试一次。", "Satu item dalam pesanan anda sudah tiada dalam menu. Sila buang dan cuba lagi."],
+            "This QR code is no longer valid. Please ask our staff for help.": ["这个二维码已经失效。请向我们的员工求助。", "Kod QR ini tidak sah lagi. Sila minta bantuan kakitangan kami."],
+            "Sorry, we're not taking orders right now. Please ask our staff.": ["抱歉，现在暂停接单。请询问我们的员工。", "Maaf, kami tidak menerima pesanan sekarang. Sila tanya kakitangan kami."],
+            "That's a very big order. Please split it or ask our staff.": ["这个订单太大了。请分开下单或询问我们的员工。", "Pesanan ini sangat besar. Sila pecahkan atau tanya kakitangan kami."],
+            "You already have orders waiting. Please wait for our staff to confirm them.": ["您已经有订单在等待中。请等我们的员工确认。", "Anda sudah ada pesanan yang menunggu. Sila tunggu kakitangan kami mengesahkannya."]
+        };
+        // Server messages that have a dish name inside them.
+        const I18N_PATTERNS = [
+            [/^Please choose a size for (.+)\.$/, m => ['请为 ' + m[1] + ' 选择份量。', 'Sila pilih saiz untuk ' + m[1] + '.']],
+            [/^Invalid quantity for (.+)\.$/, m => [m[1] + ' 的数量不正确。', 'Kuantiti tidak sah untuk ' + m[1] + '.']],
+            [/^Quantity for (.+) must be between 1 and (\d+)\.$/, m => [m[1] + ' 的数量必须在 1 到 ' + m[2] + ' 之间。', 'Kuantiti untuk ' + m[1] + ' mesti antara 1 dan ' + m[2] + '.']],
+            [/^Please choose 1 or 2 noodle types for (.+)\.$/, m => ['请为 ' + m[1] + ' 选 1 或 2 种面。', 'Sila pilih 1 atau 2 jenis mi untuk ' + m[1] + '.']],
+            [/^An add-on for (.+) is no longer available\. Please pick again\.$/, m => [m[1] + ' 有一样加料已经没有了，请重新选择。', 'Satu tambahan untuk ' + m[1] + ' sudah tiada. Sila pilih semula.']],
+            [/^Please choose at least one add-on for (.+)\.$/, m => ['请为 ' + m[1] + ' 至少选一样加料。', 'Sila pilih sekurang-kurangnya satu tambahan untuk ' + m[1] + '.']]
+        ];
+        let lang = 'en';
+
+        // t('Some English text') -> the same text in the chosen language.
+        function t(text) {
+            if (lang === 'en' || text == null) return text;
+            const idx = lang === 'zh' ? 0 : 1;
+            const hit = I18N[text];
+            if (hit) return hit[idx];
+            for (let i = 0; i < I18N_PATTERNS.length; i++) {
+                const m = String(text).match(I18N_PATTERNS[i][0]);
+                if (m) return I18N_PATTERNS[i][1](m)[idx];
+            }
+            return text;
+        }
+        function tableLabel(n) {
+            if (lang === 'zh') return n + ' 号桌';
+            if (lang === 'ms') return 'Meja ' + n;
+            return 'Table ' + n;
+        }
+        function orderLabel(n) {
+            if (lang === 'zh') return '第 ' + n + ' 单';
+            if (lang === 'ms') return 'Pesanan ' + n;
+            return 'Order ' + n;
+        }
+        function sentFromText(n) {
+            if (lang === 'zh') return '这是您从 ' + n + ' 号桌发送的订单。';
+            if (lang === 'ms') return 'Ini pesanan yang anda hantar dari Meja ' + n + '.';
+            return 'Here is what you have sent from Table ' + n + '.';
+        }
+        function savedLang() {
+            try {
+                const v = localStorage.getItem(LANG_KEY);
+                return LANGS.includes(v) ? v : null;
+            } catch (e) { return null; }
+        }
+
+        // Puts the chosen language on everything that is already on screen.
+        function applyStaticText() {
+            document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+            document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+            document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+            if (!submitting) $('submitBtn').textContent = t('Send order');
+            document.querySelectorAll('.lang-opt').forEach(b => {
+                const on = b.dataset.lang === lang;
+                b.classList.toggle('on', on);
+                b.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+        }
+
+        function setLang(newLang) {
+            lang = LANGS.includes(newLang) ? newLang : 'en';
+            applyStaticText();
+        }
+
+        // Re-draws every part of the page in the new language.
+        function rerenderAll() {
+            if (fatalArgs) { fatal.apply(null, fatalArgs); return; }
+            if (!state.table) return;   // menu not loaded yet
+            document.title = state.name + ' · ' + tableLabel(state.table);
+            $('tableChip').textContent = tableLabel(state.table);
+            $('cartSheetTable').textContent = tableLabel(state.table);
+            renderCats();
+            renderMenu();
+            renderCartBar();
+            activeCat = -1;
+            onScroll();
+            if (!$('cartSheet').classList.contains('hidden')) renderCartSheet();
+            if (sheetItem) renderSheet();
+            if (!$('doneScreen').classList.contains('hidden')) showDone(doneJustSent);
+        }
+
+        function toggleLangMenu(force) {
+            const menu = $('langMenu');
+            const open = typeof force === 'boolean' ? force : menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !open);
+            $('langBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function pickLang(newLang) {
+            try { localStorage.setItem(LANG_KEY, newLang); } catch (e) {}
+            toggleLangMenu(false);
+            setLang(newLang);
+            rerenderAll();
+        }
+
+        // Tap anywhere else to close the language menu.
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.lang-wrap')) toggleLangMenu(false);
+        });
+
+        // ---------- menu rules (same as the staff screen) ----------
+        function findItem(code) { return state.menu.find(m => m.code === code); }
+        function needsNoodles(m) { return (m.type || 'food') !== 'beverage' && (m.noodles || []).length > 0; }
+        function needsAddon(m) { return m.type === 'beverage' && (m.toppings || []).length > 0; }
+        function unitPrice(m, sel) {
+            let price = Number((m.sizes || {})[sel.size]) || 0;
+            (m.toppings || []).forEach(t => {
+                if ((sel.toppings || []).includes(t.name)) price += Number(t.price) || 0;
+            });
+            return price;
+        }
+        function minPrice(m) {
+            const prices = Object.values(m.sizes || {}).map(Number).filter(n => !isNaN(n));
+            return prices.length ? Math.min.apply(null, prices) : 0;
+        }
+        function cartTotal() { return state.cart.reduce((s, l) => s + l.unit * l.qty, 0); }
+        function cartCountFor(code) { return state.cart.filter(l => l.code === code).reduce((s, l) => s + l.qty, 0); }
+
+        // ---------- start ----------
+        async function init() {
+            // Customer's own pick (globe) if they made one; otherwise the
+            // system language, which arrives with the menu below.
+            const picked = savedLang();
+            setLang(picked || 'en');
+            if (!TOKEN) {
+                fatal('This QR code is not valid any more.', 'Please ask our staff for help.', false);
+                return;
+            }
+            loadStore();
+            try {
+                const res = await fetch(API + '/menu', { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    fatal('This QR code is not valid any more.', 'Please ask our staff for a new one.', false);
+                    return;
+                }
+                state.menu = Array.isArray(data.menu) ? data.menu : [];
+                state.categories = Array.isArray(data.categories) ? data.categories : [];
+                state.currency = data.currency || '$';
+                state.table = String(data.table);
+                state.name = data.restaurant_name || 'Menu';
+                state.open = !!data.open;
+                if (!picked) setLang(data.language);
+            } catch (e) {
+                fatal('Could not load the menu.', 'Check your internet connection and try again.', true);
+                return;
+            }
+
+            // Drop saved cart lines that are no longer on the menu, and
+            // refresh prices in case staff changed them.
+            state.cart = state.cart.filter(line => {
+                const m = findItem(line.code);
+                if (!m || !(line.size in (m.sizes || {}))) return false;
+                const validToppings = (m.toppings || []).map(t => t.name);
+                if ((line.toppings || []).some(t => !validToppings.includes(t))) return false;
+                line.name = m.name;
+                line.unit = unitPrice(m, line);
+                return true;
+            });
+            saveStore();
+
+            document.title = state.name + ' · ' + tableLabel(state.table);
+            $('brandName').textContent = state.name;
+            $('tableChip').textContent = tableLabel(state.table);
+            $('tableChip').classList.remove('hidden');
+            $('cartSheetTable').textContent = tableLabel(state.table);
+            $('closedBanner').classList.toggle('hidden', state.open);
+
+            buildGroups();
+            renderCats();
+            renderMenu();
+            renderCartBar();
+            placeCats();
+            onScroll();
+            if (state.submitted.some(o => o.status === 'pending')) startStatusPoll();
+        }
+
+        function fatal(title, msg, canRetry) {
+            fatalArgs = [title, msg, canRetry];
+            $('stickyBar').classList.add('hidden');
+            $('cartBar').classList.add('hidden');
+            $('menu').innerHTML = `<div class="fatal"><h2>${esc(t(title))}</h2><p>${esc(t(msg))}</p>` +
+                (canRetry ? `<button class="primary-btn wide" onclick="location.reload()">${esc(t('Try again'))}</button>` : '') +
+                `</div>`;
+        }
+
+        // ---------- categories + menu ----------
+        function buildGroups() {
+            const used = new Set();
+            state.groups = [];
+            state.categories.forEach(cat => {
+                const items = state.menu.filter(m => m.category === cat);
+                if (items.length) {
+                    state.groups.push({ name: cat, items: items });
+                    items.forEach(i => used.add(i.code));
+                }
+            });
+            const rest = state.menu.filter(m => !used.has(m.code));
+            if (rest.length) state.groups.push({ name: 'Other', items: rest });
+        }
+
+        function renderCats() {
+            const cats = $('cats');
+            if (!state.groups.length) { $('stickyBar').classList.add('hidden'); return; }
+            $('stickyBar').classList.remove('hidden');
+            cats.innerHTML = state.groups.map((g, i) =>
+                `<button class="cat" data-i="${i}" onclick="jumpTo(${i})">${esc(t(g.name))}</button>`
+            ).join('');
+        }
+
+        const PHOTO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 7c0-1 .8-1.5.8-2.5S8 3 8 3"/><path d="M12 7c0-1 .8-1.5.8-2.5S12 3 12 3"/><path d="M16 7c0-1 .8-1.5.8-2.5S16 3 16 3"/></svg>';
+
+        function photoUrl(m) {
+            return m.photo ? '/static/menu_photos/' + encodeURIComponent(m.photo) : '';
+        }
+
+        function photoThumb(m) {
+            const url = photoUrl(m);
+            return url
+                ? `<span class="item-photo"><img src="${url}" alt="" loading="lazy" onerror="this.remove()"></span>`
+                : `<span class="item-photo">${PHOTO_ICON}</span>`;
+        }
+
+        function itemCard(m) {
+            const idx = state.menu.indexOf(m);
+            const sizes = Object.keys(m.sizes || {});
+            const count = cartCountFor(m.code);
+            const sub = [];
+            if (needsNoodles(m)) sub.push(m.noodles.join(' · '));
+            // "from $8.50" (English / Malay) or "$8.50 起" (Chinese)
+            let priceText = money(minPrice(m));
+            if (sizes.length > 1) {
+                priceText = lang === 'zh'
+                    ? priceText + '<small class="after">' + t('from') + '</small>'
+                    : '<small>' + esc(t('from')) + '</small>' + priceText;
+            }
+            if (sizes.length > 1) sub.push(sizes.map(t).join(' / '));
+            return `<button class="item has-photo" onclick="openItem(${idx})">
+                ${photoThumb(m)}
+                <div class="item-main">
+                    <div class="item-name">${esc(m.name)}<span class="item-code">${esc(m.code)}</span></div>
+                    ${sub.length ? `<div class="item-sub">${esc(sub.join('  ·  '))}</div>` : ''}
+                    <div class="item-price">${priceText}</div>
+                </div>
+                <span class="item-add${count ? ' has' : ''}" aria-label="${esc(t('Add'))}">${count || '+'}</span>
+            </button>`;
+        }
+
+        function matchesSearch(m) {
+            if (!searchQuery) return true;
+            const text = (m.name + ' ' + m.code + ' ' + (m.noodles || []).join(' ')).toLowerCase();
+            return text.includes(searchQuery);
+        }
+
+        function renderMenu() {
+            if (!state.groups.length) {
+                $('menu').innerHTML = '<div class="empty">' + esc(t('The menu is empty right now. Please ask our staff.')) + '</div>';
+                return;
+            }
+            let shown = 0;
+            const html = state.groups.map((g, i) => {
+                const items = g.items.filter(matchesSearch);
+                shown += items.length;
+                if (!items.length) return '';
+                return `<section class="section" id="sec-${i}" data-i="${i}">
+                    <h2>${esc(t(g.name))}</h2>
+                    ${items.map(itemCard).join('')}
+                </section>`;
+            }).join('');
+            $('menu').innerHTML = shown ? html : '<div class="empty">' + esc(t('No dishes match your search.')) + '</div>';
+        }
+
+        function onSearch() {
+            searchQuery = $('search').value.trim().toLowerCase();
+            $('clearSearch').classList.toggle('hidden', !searchQuery);
+            renderMenu();
+            activeCat = -1;
+            onScroll();
+        }
+        function clearSearch() {
+            $('search').value = '';
+            onSearch();
+        }
+
+        function placeCats() {}
+        function stickyOffset() { return $('stickyBar').offsetHeight; }
+
+        function jumpTo(i) {
+            if (searchQuery) clearSearch();
+            const sec = $('sec-' + i);
+            if (!sec) return;
+            const y = sec.getBoundingClientRect().top + window.scrollY - stickyOffset() + 2;
+            window.scrollTo({ top: y, behavior: 'smooth' });
+            setActiveCat(i);
+        }
+
+        function onScroll() {
+            const sections = document.querySelectorAll('.section');
+            if (!sections.length) return;
+            const offset = stickyOffset() + 12;
+            let current = Number(sections[0].dataset.i);
+            sections.forEach(s => {
+                if (s.getBoundingClientRect().top - offset <= 0) current = Number(s.dataset.i);
+            });
+            if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+                current = Number(sections[sections.length - 1].dataset.i);
+            }
+            setActiveCat(current);
+        }
+
+        function setActiveCat(i) {
+            if (i === activeCat) return;
+            activeCat = i;
+            document.querySelectorAll('.cat').forEach(b => b.classList.toggle('on', Number(b.dataset.i) === i));
+            const btn = document.querySelector('.cat.on');
+            if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'center' });
+        }
+
+        // ---------- item options sheet ----------
+        function openItem(idx) {
+            const m = state.menu[idx];
+            if (!m) return;
+            if (!state.open) {
+                toast(t("We're not taking orders right now"));
+                return;
+            }
+            sheetItem = m;
+            sheetSel = { size: Object.keys(m.sizes || {})[0] || '', noodles: [], toppings: [], qty: 1 };
+            renderSheet();
+            $('itemSheet').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeItemSheet() {
+            $('itemSheet').classList.add('hidden');
+            document.body.style.overflow = '';
+            sheetItem = null;
+        }
+
+        function renderSheet(errorText) {
+            const m = sheetItem;
+            const s = sheetSel;
+            const oldBody = document.querySelector('#itemSheetInner .sheet-body');
+            const keepScroll = oldBody ? oldBody.scrollTop : 0;
+            const sizes = Object.keys(m.sizes || {});
+
+            const bigPhoto = photoUrl(m);
+            let html = bigPhoto
+                ? `<div class="sheet-photo">
+                        <img src="${bigPhoto}" alt="${esc(m.name)}" onerror="this.style.display='none'">
+                        <button class="icon-btn" onclick="closeItemSheet()" aria-label="${esc(t('Close'))}">×</button>
+                    </div>
+                    <div class="sheet-head">
+                        <div><h2>${esc(m.name)}</h2><div class="muted">${money(unitPrice(m, s))}</div></div>
+                    </div><div class="sheet-body">`
+                : `<div class="sheet-head">
+                        <div><h2>${esc(m.name)}</h2><div class="muted">${money(unitPrice(m, s))}</div></div>
+                        <button class="icon-btn" onclick="closeItemSheet()" aria-label="${esc(t('Close'))}">×</button>
+                    </div><div class="sheet-body">`;
+
+            if (needsNoodles(m)) {
+                html += `<div class="opt-group">
+                    <div class="opt-title">${esc(t('Noodles'))} <span class="req">${esc(t('Pick 1 or 2'))}</span></div>
+                    <div class="chips">` +
+                    m.noodles.map((n, i) =>
+                        `<button type="button" class="chip${s.noodles.includes(n) ? ' on' : ''}" onclick="toggleNoodle(${i})">${esc(n)}</button>`
+                    ).join('') +
+                    `</div></div>`;
+            }
+
+            if (sizes.length > 1) {
+                html += `<div class="opt-group">
+                    <div class="opt-title">${esc(t('Size'))}</div>
+                    <div class="chips">` +
+                    sizes.map((z, i) =>
+                        `<button type="button" class="chip${s.size === z ? ' on' : ''}" onclick="pickSize(${i})">${esc(t(z))}<span class="chip-price">${money(m.sizes[z])}</span></button>`
+                    ).join('') +
+                    `</div></div>`;
+            }
+
+            if ((m.toppings || []).length) {
+                html += `<div class="opt-group">
+                    <div class="opt-title">${esc(t('Add-ons'))} ${needsAddon(m) ? '<span class="req">' + esc(t('Pick at least 1')) + '</span>' : ''}</div>
+                    <div class="chips">` +
+                    m.toppings.map((t, i) => {
+                        const on = s.toppings.includes(t.name);
+                        return `<button type="button" class="chip topping${on ? ' on' : ''}" onclick="toggleTopping(${i})">${esc(t.name)}<span class="chip-price">+${money(t.price)}</span></button>`;
+                    }).join('') +
+                    `</div></div>`;
+            }
+
+            html += `<div class="form-error">${esc(t(errorText || ''))}</div></div>
+                <div class="sheet-foot">
+                    <div class="stepper">
+                        <button type="button" onclick="changeSheetQty(-1)" aria-label="${esc(t('Less'))}">−</button>
+                        <span>${s.qty}</span>
+                        <button type="button" onclick="changeSheetQty(1)" aria-label="${esc(t('More'))}">+</button>
+                    </div>
+                    <button class="primary-btn" onclick="addSheetItem()">${esc(t('Add'))} · ${money(unitPrice(m, s) * s.qty)}</button>
+                </div>`;
+
+            $('itemSheetInner').innerHTML = html;
+            const newBody = document.querySelector('#itemSheetInner .sheet-body');
+            if (newBody) newBody.scrollTop = keepScroll;
+        }
+
+        function toggleNoodle(i) {
+            const n = sheetItem.noodles[i];
+            const list = sheetSel.noodles;
+            if (list.includes(n)) {
+                list.splice(list.indexOf(n), 1);
+            } else {
+                if (list.length >= 2) list.shift();   // only 2 allowed, swap out the oldest
+                list.push(n);
+            }
+            renderSheet();
+        }
+        function pickSize(i) {
+            sheetSel.size = Object.keys(sheetItem.sizes)[i];
+            renderSheet();
+        }
+        function toggleTopping(i) {
+            const name = sheetItem.toppings[i].name;
+            const list = sheetSel.toppings;
+            if (list.includes(name)) list.splice(list.indexOf(name), 1);
+            else list.push(name);
+            renderSheet();
+        }
+        function changeSheetQty(d) {
+            sheetSel.qty = Math.min(MAX_QTY, Math.max(1, sheetSel.qty + d));
+            renderSheet();
+        }
+
+        function addSheetItem() {
+            const m = sheetItem;
+            const s = sheetSel;
+            if (needsNoodles(m) && s.noodles.length === 0) { renderSheet('Please pick at least one noodle.'); return; }
+            if (needsAddon(m) && s.toppings.length === 0) { renderSheet('Please pick at least one add-on.'); return; }
+            if (!s.size) { renderSheet('Please pick a size.'); return; }
+
+            const noodles = (m.noodles || []).filter(n => s.noodles.includes(n));
+            const toppings = (m.toppings || []).map(t => t.name).filter(n => s.toppings.includes(n));
+            const key = [m.code, s.size, noodles.join('+'), toppings.join('+')].join('|');
+            const line = state.cart.find(l => l.key === key);
+            if (line) {
+                line.qty = Math.min(MAX_QTY, line.qty + s.qty);
+            } else {
+                state.cart.push({
+                    key: key, code: m.code, name: m.name, size: s.size,
+                    noodles: noodles, toppings: toppings, qty: s.qty, unit: unitPrice(m, s)
+                });
+            }
+            saveStore();
+            closeItemSheet();
+            refreshAfterCartChange();
+            toast(t('Added to your order'));
+        }
+
+        // ---------- cart ----------
+        function refreshAfterCartChange() {
+            renderCartBar();
+            renderMenu();
+            activeCat = -1;
+            onScroll();
+        }
+
+        function renderCartBar() {
+            const qty = state.cart.reduce((s, l) => s + l.qty, 0);
+            $('cartBar').classList.toggle('hidden', qty === 0);
+            $('cartCount').textContent = qty;
+            $('cartTotal').textContent = money(cartTotal());
+            $('myOrdersBtn').classList.toggle('hidden', state.submitted.length === 0);
+        }
+
+        function lineDetail(line) {
+            const m = findItem(line.code);
+            const parts = [];
+            if (line.noodles && line.noodles.length) parts.push(line.noodles.join(' + '));
+            if (m && Object.keys(m.sizes || {}).length > 1) parts.push(t(line.size));
+            if (line.toppings && line.toppings.length) parts.push('+ ' + line.toppings.join(', '));
+            return parts.join(' · ');
+        }
+
+        function openCart() {
+            $('toast').classList.remove('show');
+            $('cartError').textContent = '';
+            renderCartSheet();
+            $('cartSheet').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeCart() {
+            $('cartSheet').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function renderCartSheet() {
+            const body = $('cartBody');
+            if (!state.cart.length) {
+                body.innerHTML = '<div class="empty">' + esc(t('Your order is empty.')) + '</div>';
+            } else {
+                body.innerHTML = state.cart.map((l, i) => {
+                    const detail = lineDetail(l);
+                    return `<div class="line">
+                        <div class="line-main">
+                            <div class="line-name">${esc(l.name)}</div>
+                            ${detail ? `<div class="line-sub">${esc(detail)}</div>` : ''}
+                            <div class="line-price">${money(l.unit * l.qty)}</div>
+                        </div>
+                        <div class="stepper small">
+                            <button type="button" onclick="changeLine(${i}, -1)" aria-label="${esc(t('Less'))}">−</button>
+                            <span>${l.qty}</span>
+                            <button type="button" onclick="changeLine(${i}, 1)" aria-label="${esc(t('More'))}">+</button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+            $('cartSheetTotal').textContent = money(cartTotal());
+            $('submitBtn').disabled = !state.cart.length || !state.open || submitting;
+        }
+
+        function changeLine(i, d) {
+            const line = state.cart[i];
+            if (!line) return;
+            line.qty += d;
+            if (line.qty <= 0) state.cart.splice(i, 1);
+            else line.qty = Math.min(MAX_QTY, line.qty);
+            saveStore();
+            renderCartSheet();
+            refreshAfterCartChange();
+            if (!state.cart.length) closeCart();
+        }
+
+        async function submitOrder() {
+            if (submitting || !state.cart.length) return;
+            submitting = true;
+            const btn = $('submitBtn');
+            btn.disabled = true;
+            btn.textContent = t('Sending…');
+            $('cartError').textContent = '';
+            try {
+                const res = await fetch(API + '/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        items: state.cart.map(l => ({
+                            code: l.code, size: l.size, noodles: l.noodles, toppings: l.toppings, qty: l.qty
+                        }))
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.status !== 'success') {
+                    if (res.status === 403) {
+                        state.open = false;
+                        $('closedBanner').classList.remove('hidden');
+                    }
+                    $('cartError').textContent = t(data.error || 'Could not send your order. Please try again or ask our staff.');
+                    return;
+                }
+                state.submitted.push({ id: data.order_id, total: data.total, status: 'pending' });
+                state.cart = [];
+                saveStore();
+                closeCart();
+                refreshAfterCartChange();
+                showDone(true);
+                startStatusPoll();
+            } catch (e) {
+                $('cartError').textContent = t('No connection. Please check your internet and try again.');
+            } finally {
+                submitting = false;
+                btn.textContent = t('Send order');
+                btn.disabled = !state.cart.length || !state.open;
+            }
+        }
+
+        // ---------- after sending ----------
+        const STATUS_TEXT = {
+            pending: 'Waiting for staff',
+            accepted: 'Sent to kitchen',
+            done: 'Received',
+            rejected: 'Not accepted, please ask staff'
+        };
+
+        function showDone(justSent) {
+            $('toast').classList.remove('show');
+            doneJustSent = !!justSent;
+            $('doneTitle').textContent = justSent ? t('Order sent!') : t('Your orders');
+            $('doneText').textContent = justSent
+                ? t('Our staff will confirm it in a moment.')
+                : sentFromText(state.table);
+            renderStatusList();
+            $('doneScreen').classList.remove('hidden');
+        }
+        function hideDone() {
+            $('doneScreen').classList.add('hidden');
+            renderCartBar();
+        }
+
+        function renderStatusList() {
+            const list = $('orderStatusList');
+            list.innerHTML = state.submitted.slice().reverse().map((o, i) => {
+                const number = state.submitted.length - i;
+                const st = STATUS_TEXT[o.status] ? o.status : 'done';
+                return `<div class="status-row">
+                    <div><strong>${esc(orderLabel(number))}</strong><div class="muted">${money(o.total)}</div></div>
+                    <span class="pill ${st}">${esc(t(STATUS_TEXT[st]))}</span>
+                </div>`;
+            }).join('');
+        }
+
+        function startStatusPoll() {
+            if (statusTimer) return;
+            statusTimer = setInterval(pollStatus, 5000);
+            pollStatus();
+        }
+
+        async function pollStatus() {
+            const ids = state.submitted.filter(o => o.status === 'pending').map(o => o.id);
+            if (!ids.length) {
+                clearInterval(statusTimer);
+                statusTimer = null;
+                return;
+            }
+            if (document.hidden) return;
+            try {
+                const res = await fetch(API + '/status?ids=' + encodeURIComponent(ids.join(',')), { cache: 'no-store' });
+                const data = await res.json();
+                const statuses = data.statuses || {};
+                let changed = false;
+                state.submitted.forEach(o => {
+                    if (statuses[o.id] && statuses[o.id] !== o.status) {
+                        o.status = statuses[o.id];
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    saveStore();
+                    renderStatusList();
+                }
+            } catch (e) {}
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', () => { placeCats(); onScroll(); });
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            if (!$('langMenu').classList.contains('hidden')) { toggleLangMenu(false); return; }
+            if (!$('itemSheet').classList.contains('hidden')) closeItemSheet();
+            else if (!$('cartSheet').classList.contains('hidden')) closeCart();
+        });
+        init();
+    </script>
+</body>
+</html>

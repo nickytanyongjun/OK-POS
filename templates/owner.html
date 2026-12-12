@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f7fa">
+    <meta name="robots" content="noindex">
+    <title>OK POS · Owner</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
+    <style>
+        /* Same look as the rest of OK POS */
+        :root {
+            --bg: #f5f7fa; --card: #ffffff; --ink: #1a1a1a; --text: #2c3e50; --muted: #8e8e93;
+            --line: #e8ecf1; --line-strong: #dce1e8; --soft: #eef1f5;
+            --blue: #4A90D9; --blue-dark: #357ABD; --red: #e74c3c; --green: #27ae60; --orange: #f39c12;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+        button { font: inherit; border: none; background: none; cursor: pointer; color: inherit; }
+        input, select, textarea { font: inherit; }
+        .hidden { display: none !important; }
+
+        /* ---------- sign in ---------- */
+        .gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 20px; }
+        .card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 36px 30px 30px; box-shadow: 0 8px 30px rgba(0,0,0,.05); }
+        .brand { text-align: center; margin-bottom: 24px; }
+        .brand img { width: 60px; height: 60px; border-radius: 16px; display: block; margin: 0 auto 12px; }
+        .brand h1 { font-size: 1.3rem; font-weight: 500; }
+        .brand p { color: var(--muted); font-size: .88rem; margin-top: 4px; line-height: 1.4; }
+        .field { margin-bottom: 14px; }
+        .field label, .lbl { display: block; font-size: .7rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 6px; }
+        .field input, .field select, .field textarea { width: 100%; padding: 11px 13px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: .95rem; background: #fff; outline: none; color: var(--ink); }
+        .field textarea { resize: vertical; min-height: 70px; }
+        .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(74,144,217,.1); }
+        .btn { padding: 11px 18px; border-radius: 12px; font-weight: 600; font-size: .92rem; transition: .2s; }
+        .btn-blue { background: var(--blue); color: #fff; } .btn-blue:hover { background: var(--blue-dark); }
+        .btn-red { background: var(--red); color: #fff; } .btn-green { background: var(--green); color: #fff; }
+        .btn-line { border: 1px solid var(--line-strong); color: var(--text); background: #fff; }
+        .btn-line:hover { border-color: var(--blue); color: var(--blue); }
+        .btn-full { width: 100%; padding: 13px; margin-top: 6px; }
+        .btn:disabled { opacity: .55; cursor: not-allowed; }
+        .err { color: var(--red); font-size: .85rem; min-height: 18px; margin-top: 10px; text-align: center; }
+
+        /* ---------- console layout ---------- */
+        .top { position: sticky; top: 0; z-index: 10; background: rgba(245,247,250,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+        .top-in { max-width: 1180px; margin: 0 auto; padding: 14px 22px; display: flex; align-items: center; gap: 18px; }
+        .logo { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+        .logo img { width: 30px; height: 30px; border-radius: 8px; }
+        .logo span { color: var(--muted); font-weight: 400; }
+        .nav { display: flex; gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; margin-left: 10px; }
+        .nav button { padding: 8px 16px; border-radius: 9px; font-size: .88rem; font-weight: 500; color: #7f8c8d; }
+        .nav button.on { background: #fff; color: var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .top .spacer { flex: 1; }
+        .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 22px 60px; }
+        h2 { font-size: 1.15rem; font-weight: 600; color: var(--text); margin-bottom: 14px; }
+        .sub { color: var(--muted); font-size: .85rem; }
+
+        .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+        .stat .k { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+        .stat .v { font-size: 1.6rem; font-weight: 600; color: var(--text); margin-top: 6px; }
+        .stat .h { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+        .stat.red .v { color: var(--red); } .stat.orange .v { color: var(--orange); } .stat.green .v { color: var(--green); }
+        .grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+        @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .nav button { padding: 8px 10px; } }
+        .panel { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; }
+        .panel h3 { font-size: .95rem; font-weight: 600; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .empty { color: var(--muted); font-size: .88rem; padding: 10px 0; }
+
+        .row-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+        .row-item:first-of-type { border-top: none; }
+        .row-item .grow { flex: 1; min-width: 0; }
+        .row-item .name { font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .row-item .meta { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+        .mini { padding: 6px 12px; border-radius: 10px; font-size: .8rem; font-weight: 600; }
+
+        .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: .74rem; font-weight: 600; white-space: nowrap; }
+        .b-active { background: rgba(39,174,96,.1); color: var(--green); }
+        .b-susp { background: rgba(231,76,60,.1); color: var(--red); }
+        .b-trial { background: rgba(74,144,217,.1); color: var(--blue); }
+        .b-warn { background: rgba(243,156,18,.12); color: #c27c0e; }
+        .b-grey { background: var(--soft); color: #7f8c8d; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #cfd6de; }
+        .dot.on { background: var(--green); box-shadow: 0 0 0 3px rgba(39,174,96,.15); }
+
+        /* accounts table */
+        .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+        .search { flex: 1; min-width: 220px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 12px; outline: none; background: #fff; }
+        .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+        .chip { padding: 7px 13px; border-radius: 20px; border: 1px solid var(--line-strong); font-size: .82rem; background: #fff; color: var(--text); }
+        .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+        th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; padding: 12px 14px; background: #fafbfc; border-bottom: 1px solid var(--line); }
+        td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: .88rem; color: var(--text); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tbody tr { cursor: pointer; } tbody tr:hover { background: #f8fafc; }
+        td .s { font-size: .78rem; color: var(--muted); }
+        .tbl-wrap { overflow-x: auto; border-radius: 18px; }
+
+        /* side drawer */
+        .shade { position: fixed; inset: 0; background: rgba(20,30,45,.25); z-index: 40; display: none; }
+        .shade.on { display: block; }
+        .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--bg); z-index: 41; transform: translateX(100%); transition: transform .25s; overflow-y: auto; box-shadow: -10px 0 40px rgba(0,0,0,.08); }
+        .drawer.on { transform: none; }
+        .drawer-head { position: sticky; top: 0; background: var(--bg); padding: 20px 22px 12px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--line); z-index: 2; }
+        .drawer-head h2 { margin: 0; }
+        .x { width: 34px; height: 34px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 1.1rem; color: var(--muted); }
+        .drawer-body { padding: 16px 22px 40px; }
+        .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .kv div { background: var(--soft); border-radius: 12px; padding: 10px 12px; }
+        .kv b { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
+        .two { display: flex; gap: 10px; } .two > * { flex: 1; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* modal */
+        .modal { position: fixed; inset: 0; background: rgba(20,30,45,.35); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .modal.on { display: flex; }
+        .modal-box { background: #fff; border-radius: 22px; width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; padding: 24px; }
+        .modal-box h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 4px; }
+        .reason { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line-strong); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+        .reason input { margin-top: 3px; accent-color: var(--red); }
+        .reason.on { border-color: var(--red); background: rgba(231,76,60,.04); }
+        .reason.notice.on { border-color: var(--orange); background: rgba(243,156,18,.05); }
+        .preview { background: var(--soft); border-radius: 14px; padding: 14px; margin: 12px 0; }
+        .preview .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+        .preview .tabs button { padding: 4px 12px; border-radius: 8px; font-size: .78rem; color: var(--muted); }
+        .preview .tabs button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+        .preview .ttl { font-weight: 600; color: var(--text); margin-bottom: 6px; }
+        .preview .msg { font-size: .9rem; color: var(--text); line-height: 1.5; white-space: pre-wrap; }
+        .foot-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+
+        .log td { cursor: default; }
+        .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 11px 20px; border-radius: 30px; font-size: .88rem; z-index: 80; display: none; }
+        .toast.on { display: block; }
+        .bar { height: 8px; background: var(--soft); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+        .bar i { display: block; height: 100%; background: var(--blue); border-radius: 6px; }
+        .bar.hot i { background: var(--red); } .bar.warm i { background: var(--orange); }
+        .srv { display: grid; gap: 12px; }
+        .srv .lbl { margin-bottom: 0; }
+        .temp { font-family: ui-monospace, Menlo, monospace; font-size: 1.2rem; background: var(--soft); padding: 12px; border-radius: 12px; text-align: center; letter-spacing: 1px; margin: 10px 0; user-select: all; }
+    </style>
+</head>
+<body>
+    <!-- ============ SIGN IN / FIRST SETUP ============ -->
+    <div class="gate {% if signed_in %}hidden{% endif %}" id="gate">
+        <div class="card">
+            <div class="brand">
+                <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="">
+                <h1>OK POS · Owner</h1>
+                {% if setup_needed %}
+                <p>First time here. Enter the setup code shown in the server window, then choose your owner login.</p>
+                {% else %}
+                <p>Sign in to manage all restaurant accounts.</p>
+                {% endif %}
+            </div>
+            {% if setup_needed %}
+            <div class="field"><label>Setup code</label><input id="gCode" autocomplete="off" placeholder="8 letters from the server window"></div>
+            {% endif %}
+            <div class="field"><label>Owner username</label><input id="gUser" autocomplete="username"></div>
+            <div class="field"><label>Password</label><input id="gPass" type="password" autocomplete="{% if setup_needed %}new-password{% else %}current-password{% endif %}" {% if setup_needed %}placeholder="At least 10 characters"{% endif %}></div>
+            <button class="btn btn-blue btn-full" id="gBtn" onclick="gateSubmit()">{% if setup_needed %}Create owner login{% else %}Sign in{% endif %}</button>
+            <div class="err" id="gErr"></div>
+        </div>
+    </div>
+
+    <!-- ============ CONSOLE ============ -->
+    <div class="{% if not signed_in %}hidden{% endif %}" id="app">
+        <div class="top"><div class="top-in">
+            <div class="logo"><img src="{{ url_for('static', filename='favicon-192.png') }}" alt="">OK POS <span>Owner</span></div>
+            <div class="nav">
+                <button class="on" data-tab="dash" onclick="showTab('dash')">Dashboard</button>
+                <button data-tab="accounts" onclick="showTab('accounts')">Accounts</button>
+                <button data-tab="log" onclick="showTab('log')">Activity</button>
+                <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+            </div>
+            <div class="spacer"></div>
+            <button class="btn btn-line mini" onclick="ownerLogout()">Sign out</button>
+        </div></div>
+
+        <div class="wrap">
+            <!-- Dashboard -->
+            <section id="tab-dash">
+                <div class="stats" id="statCards"></div>
+                <div class="grid2">
+                    <div>
+                        <div class="panel"><h3>Needs attention <span class="sub" id="attnCount"></span></h3><div id="attnList"></div></div>
+                        <div class="panel"><h3>Busiest shops today</h3><div id="topList"></div></div>
+                    </div>
+                    <div>
+                        <div class="panel"><h3>Recent activity <button class="sub" onclick="showTab('log')">See all</button></h3><div id="recentList"></div></div>
+                        <div class="panel"><h3>Server</h3><div class="srv" id="srvBox"></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Accounts -->
+            <section id="tab-accounts" class="hidden">
+                <div class="toolbar">
+                    <input class="search" id="accSearch" placeholder="Search restaurant, username or phone" oninput="renderAccounts()">
+                    <div class="chips" id="accChips">
+                        <button class="chip on" data-f="all" onclick="setFilter('all')">All</button>
+                        <button class="chip" data-f="active" onclick="setFilter('active')">Active</button>
+                        <button class="chip" data-f="trial" onclick="setFilter('trial')">Trial</button>
+                        <button class="chip" data-f="overdue" onclick="setFilter('overdue')">Overdue</button>
+                        <button class="chip" data-f="suspended" onclick="setFilter('suspended')">Suspended</button>
+                    </div>
+                </div>
+                <div class="tbl-wrap"><table>
+                    <thead><tr><th>Restaurant</th><th>Status</th><th>Plan</th><th>Paid until</th><th>Today</th><th>Last seen</th></tr></thead>
+                    <tbody id="accRows"></tbody>
+                </table></div>
+            </section>
+
+            <!-- Activity -->
+            <section id="tab-log" class="hidden">
+                <h2>Activity</h2>
+                <div class="tbl-wrap"><table class="log">
+                    <thead><tr><th>Time</th><th>Restaurant</th><th>What happened</th><th>Details</th></tr></thead>
+                    <tbody id="logRows"></tbody>
+                </table></div>
+            </section>
+
+            <!-- Settings -->
+            <section id="tab-settings" class="hidden">
+                <h2>Settings</h2>
+                <div class="grid2">
+                    <div class="panel">
+                        <h3>Support contact</h3>
+                        <p class="sub" style="margin-bottom:12px;">Shown on the suspended screen and inside every message, so shops know who to pay or call.</p>
+                        <div class="field"><label>Name</label><input id="setName" placeholder="OK POS"></div>
+                        <div class="field"><label>WhatsApp number</label><input id="setWa" placeholder="012-345 6789"></div>
+                        <div class="field"><label>Default monthly price (RM)</label><input id="setPrice" type="number" step="0.01"></div>
+                        <button class="btn btn-blue" onclick="saveSettings()">Save</button>
+                    </div>
+                    <div class="panel">
+                        <h3>Owner password</h3>
+                        <div class="field"><label>Current password</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+                        <div class="field"><label>New password</label><input id="pwNew" type="password" autocomplete="new-password" placeholder="At least 10 characters"></div>
+                        <button class="btn btn-blue" onclick="changePassword()">Change password</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- ============ ACCOUNT DRAWER ============ -->
+    <div class="shade" id="shade" onclick="closeDrawer()"></div>
+    <aside class="drawer" id="drawer">
+        <div class="drawer-head">
+            <div style="flex:1; min-width:0;">
+                <h2 id="dName"></h2>
+                <div class="sub" id="dSub"></div>
+            </div>
+            <button class="x" onclick="closeDrawer()">✕</button>
+        </div>
+        <div class="drawer-body" id="dBody"></div>
+    </aside>
+
+    <!-- ============ SUSPEND / NOTICE / PAYMENT MODAL ============ -->
+    <div class="modal" id="modal" onclick="if (event.target === this) closeModal()">
+        <div class="modal-box" id="modalBox"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const REASONS = {{ reasons | tojson }};
+        const NOTICES = {{ notices | tojson }};
+        const CONTACT = {{ contact | tojson }};
+        const PLANS = {{ plans | tojson }};
+        const LANGS = [['en', 'English'], ['zh', '中文'], ['ms', 'BM']];
+        // Show the reasons in a sensible order (most common first).
+        const REASON_ORDER = ['payment_overdue', 'trial_ended', 'payment_failed', 'terms_violation', 'security', 'owner_request', 'maintenance', 'other'];
+        const NOTICE_ORDER = ['payment_due_soon', 'payment_overdue_grace', 'trial_ending', 'maintenance_planned', 'custom'];
+        const ordered = (obj, order) => order.filter(k => obj[k]).map(k => [k, obj[k]]).concat(Object.entries(obj).filter(([k]) => !order.includes(k)));
+        let DATA = null, filter = 'all', openId = null, previewLang = 'en';
+
+        const $ = id => document.getElementById(id);
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const rm = n => 'RM' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+        async function api(url, body) {
+            const res = await fetch(url, body === undefined ? { cache: 'no-store' } : {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 401 && data.owner_required) { location.reload(); throw new Error('signed out'); }
+            if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+            return data;
+        }
+
+        // ---------- sign in / setup ----------
+        async function gateSubmit() {
+            const code = $('gCode');
+            const body = { username: $('gUser').value, password: $('gPass').value };
+            if (code) body.code = code.value;
+            $('gBtn').disabled = true; $('gErr').textContent = '';
+            try {
+                await api(code ? '/owner/api/setup' : '/owner/api/login', body);
+                location.reload();
+            } catch (e) { $('gErr').textContent = e.message; }
+            $('gBtn').disabled = false;
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('gate').classList.contains('hidden')) gateSubmit(); });
+        async function ownerLogout() { await api('/owner/api/logout', {}); location.reload(); }
+
+        // ---------- helpers for an account ----------
+        function dueText(a) {
+            if (a.plan === 'free') return '<span class="s">Free</span>';
+            if (!a.paid_until) return '<span class="s">Not set</span>';
+            const d = a.days_left;
+            const nice = new Date(a.paid_until + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+            if (d < 0) return `${nice}<div class="s" style="color:var(--red)">${-d} day${d === -1 ? '' : 's'} overdue</div>`;
+            if (d <= 7) return `${nice}<div class="s" style="color:#c27c0e">in ${d} day${d === 1 ? '' : 's'}</div>`;
+            return `${nice}<div class="s">${d} days left</div>`;
+        }
+        function statusBadge(a) {
+            if (a.status === 'suspended') return `<span class="badge b-susp">Suspended</span>`;
+            if (a.days_left !== null && a.days_left < 0) return `<span class="badge b-warn">Overdue</span>`;
+            if (a.plan === 'trial') return `<span class="badge b-trial">Trial</span>`;
+            return `<span class="badge b-active">Active</span>`;
+        }
+        function ago(ts) {
+            if (!ts) return 'Never';
+            const s = (Date.now() - new Date(ts.replace(' ', 'T')).getTime()) / 1000;
+            if (s < 120) return 'Online now';
+            if (s < 3600) return Math.round(s / 60) + ' min ago';
+            if (s < 86400) return Math.round(s / 3600) + ' h ago';
+            return Math.round(s / 86400) + ' days ago';
+        }
+        const byId = id => (DATA ? DATA.accounts.find(a => a.id === id) : null);
+
+        // ---------- load ----------
+        async function load() {
+            try { DATA = await api('/owner/api/overview'); } catch (e) { return; }
+            renderDash(); renderAccounts();
+            if (openId) renderDrawer();
+            $('setName').value = DATA.settings.support_name; $('setWa').value = DATA.settings.support_whatsapp; $('setPrice').value = DATA.settings.default_price;
+        }
+
+        function renderDash() {
+            const c = DATA.counts, m = DATA.money;
+            const card = (k, v, h, cls) => `<div class="stat ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="h">${h || ''}</div></div>`;
+            $('statCards').innerHTML =
+                card('Accounts', c.total, `${c.new_month} new this month`) +
+                card('Active', c.active, `${c.paying} paying · ${c.trial} on trial`, 'green') +
+                card('Suspended', c.suspended, 'POS switched off', c.suspended ? 'red' : '') +
+                card('Overdue', c.overdue, `${c.due_soon} due in 7 days`, c.overdue ? 'red' : (c.due_soon ? 'orange' : '')) +
+                card('Monthly revenue', rm(m.mrr), 'expected, from active plans') +
+                card('Received', rm(m.received_month), 'payments this month', 'green') +
+                card('Online now', c.online, 'shops with a tablet open') +
+                card('All shops today', rm(m.platform_sales_today), `${m.platform_bills_today} bills`);
+
+            // needs attention: overdue, due soon, trial ending, suspended
+            const attn = DATA.accounts.filter(a => a.status === 'suspended' || (a.days_left !== null && a.days_left <= 7))
+                .sort((x, y) => (x.status === 'suspended') - (y.status === 'suspended') || (x.days_left ?? 99) - (y.days_left ?? 99));
+            $('attnCount').textContent = attn.length ? attn.length + ' shop' + (attn.length > 1 ? 's' : '') : '';
+            $('attnList').innerHTML = attn.length ? attn.map(a => {
+                let why, btns;
+                if (a.status === 'suspended') {
+                    why = `Suspended · ${esc(a.suspension_label)}`;
+                    btns = `<button class="btn btn-green mini" onclick="openPayment('${a.id}')">Record payment</button><button class="btn btn-line mini" onclick="unsuspend('${a.id}')">Unsuspend</button>`;
+                } else if (a.days_left < 0) {
+                    why = `${a.plan === 'trial' ? 'Trial ended' : 'Payment overdue'} · ${-a.days_left} day(s)` + (a.notice ? ' · notice sent' : '');
+                    btns = `<button class="btn btn-green mini" onclick="openPayment('${a.id}')">Paid</button><button class="btn btn-line mini" onclick="openNotice('${a.id}', 'payment_overdue_grace')">Warn</button><button class="btn btn-red mini" onclick="openSuspend('${a.id}', '${a.plan === 'trial' ? 'trial_ended' : 'payment_overdue'}')">Suspend</button>`;
+                } else {
+                    why = `${a.plan === 'trial' ? 'Trial ends' : 'Payment due'} in ${a.days_left} day(s)` + (a.notice ? ' · reminder sent' : '');
+                    btns = `<button class="btn btn-green mini" onclick="openPayment('${a.id}')">Paid</button><button class="btn btn-line mini" onclick="openNotice('${a.id}', '${a.plan === 'trial' ? 'trial_ending' : 'payment_due_soon'}')">Remind</button>`;
+                }
+                return `<div class="row-item"><div class="grow"><div class="name" style="cursor:pointer" onclick="openDrawer('${a.id}')">${esc(a.restaurant)}</div><div class="meta">${why}${a.phone ? ' · ' + esc(a.phone) : ''}</div></div><div class="actions">${btns}</div></div>`;
+            }).join('') : '<div class="empty">All good - nothing overdue or suspended.</div>';
+
+            const top = DATA.accounts.filter(a => a.stats.bills_today).sort((x, y) => y.stats.sales_today - x.stats.sales_today).slice(0, 6);
+            $('topList').innerHTML = top.length ? top.map(a => `<div class="row-item"><span class="dot ${a.online ? 'on' : ''}"></span><div class="grow"><div class="name">${esc(a.restaurant)}</div><div class="meta">${a.stats.bills_today} bills</div></div><b>${rm(a.stats.sales_today)}</b></div>`).join('') : '<div class="empty">No bills yet today.</div>';
+
+            $('recentList').innerHTML = DATA.recent.length ? DATA.recent.map(r => `<div class="row-item"><div class="grow"><div class="name">${esc(r.restaurant || '—')} · <span style="font-weight:400">${esc(r.action)}</span></div><div class="meta">${esc(r.detail)}</div></div><span class="sub">${esc(r.time.slice(5, 16))}</span></div>`).join('') : '<div class="empty">Nothing yet.</div>';
+
+            const s = DATA.server;
+            const bar = (label, pct, text) => `<div><div class="two"><span class="lbl">${label}</span><span class="sub" style="text-align:right">${text}</span></div><div class="bar ${pct >= 90 ? 'hot' : pct >= 75 ? 'warm' : ''}"><i style="width:${pct}%"></i></div></div>`;
+            $('srvBox').innerHTML =
+                (s.ram_pct !== undefined ? bar('Memory (RAM)', s.ram_pct, `${s.ram_pct}% of ${s.ram_total_gb} GB · POS uses ${s.pos_ram_mb} MB`) + bar('CPU', s.cpu_pct, s.cpu_pct + '%') : `<div class="sub">${esc(s.ram_note || '')}</div>`) +
+                (s.disk_used_pct !== undefined ? bar('Disk', s.disk_used_pct, `${s.disk_free_gb} GB free`) : '') +
+                `<div class="sub">Running for ${s.uptime_hours} hours since last restart</div>`;
+        }
+
+        // ---------- accounts tab ----------
+        function setFilter(f) {
+            filter = f;
+            document.querySelectorAll('#accChips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === f));
+            renderAccounts();
+        }
+        function renderAccounts() {
+            if (!DATA) return;
+            const q = $('accSearch').value.trim().toLowerCase();
+            const rows = DATA.accounts.filter(a => {
+                if (q && ![a.restaurant, a.username, a.phone, a.contact_name].join(' ').toLowerCase().includes(q)) return false;
+                if (filter === 'active') return a.status !== 'suspended';
+                if (filter === 'trial') return a.plan === 'trial' && a.status !== 'suspended';
+                if (filter === 'overdue') return a.status !== 'suspended' && a.days_left !== null && a.days_left < 0;
+                if (filter === 'suspended') return a.status === 'suspended';
+                return true;
+            }).sort((x, y) => x.restaurant.localeCompare(y.restaurant));
+            $('accRows').innerHTML = rows.length ? rows.map(a => `<tr onclick="openDrawer('${a.id}')">
+                <td><b>${esc(a.restaurant)}</b><div class="s">${esc(a.username)}</div></td>
+                <td>${statusBadge(a)}${a.notice ? '<div class="s">Notice showing</div>' : ''}</td>
+                <td>${esc(a.plan_label)}<div class="s">${a.price ? rm(a.price) : ''}</div></td>
+                <td>${dueText(a)}</td>
+                <td>${a.stats.bills_today ? rm(a.stats.sales_today) + `<div class="s">${a.stats.bills_today} bills</div>` : '<span class="s">—</span>'}</td>
+                <td><span class="dot ${a.online ? 'on' : ''}"></span> <span class="s">${ago(a.last_seen)}</span></td>
+            </tr>`).join('') : `<tr><td colspan="6" class="empty" style="text-align:center">No accounts here.</td></tr>`;
+        }
+
+        // ---------- account drawer ----------
+        function openDrawer(id) { openId = id; renderDrawer(); $('drawer').classList.add('on'); $('shade').classList.add('on'); }
+        function closeDrawer() { openId = null; $('drawer').classList.remove('on'); $('shade').classList.remove('on'); }
+        function renderDrawer() {
+            const a = byId(openId); if (!a) return closeDrawer();
+            $('dName').textContent = a.restaurant;
+            $('dSub').innerHTML = `${esc(a.username)} · joined ${esc(a.created_at.slice(0, 10))} · <span class="dot ${a.online ? 'on' : ''}"></span> ${ago(a.last_seen)}`;
+            const susp = a.status === 'suspended';
+            const planOpts = Object.entries(PLANS).map(([k, v]) => `<option value="${k}" ${a.plan === k ? 'selected' : ''}>${esc(v)}</option>`).join('');
+            const pays = (a.payments || []).slice().reverse().map(p => `<div class="row-item"><div class="grow"><div class="name">${rm(p.amount)} · ${p.months} month${p.months > 1 ? 's' : ''}</div><div class="meta">${esc(p.date)}${p.method ? ' · ' + esc(p.method) : ''}</div></div></div>`).join('');
+            $('dBody').innerHTML = `
+                <div class="panel">
+                    <h3>Status ${statusBadge(a)}</h3>
+                    ${susp ? `<div class="sub" style="margin-bottom:12px;">Suspended since ${esc(a.suspension.since)} · <b>${esc(a.suspension_label)}</b>${a.suspension.note ? '<br>Note: ' + esc(a.suspension.note) : ''}</div>
+                        <div class="actions"><button class="btn btn-green" onclick="unsuspend('${a.id}')">Unsuspend</button><button class="btn btn-line" onclick="openSuspend('${a.id}', '${esc(a.suspension.reason)}')">Change reason</button></div>`
+                    : `<div class="sub" style="margin-bottom:12px;">The POS is working normally for this shop.</div>
+                        <div class="actions"><button class="btn btn-red" onclick="openSuspend('${a.id}')">Suspend…</button><button class="btn btn-line" onclick="openNotice('${a.id}')">${a.notice ? 'Change notice' : 'Send notice'}</button>${a.notice ? `<button class="btn btn-line" onclick="clearNotice('${a.id}')">Remove notice</button>` : ''}</div>
+                        ${a.notice ? `<div class="sub" style="margin-top:10px;">Notice showing: <b>${esc(a.notice_label)}</b></div>` : ''}`}
+                </div>
+                <div class="panel">
+                    <h3>Shop activity</h3>
+                    <div class="kv">
+                        <div><b>Sales today</b>${rm(a.stats.sales_today)}</div>
+                        <div><b>Bills today</b>${a.stats.bills_today}</div>
+                        <div><b>Sales this month</b>${rm(a.stats.sales_month)}</div>
+                        <div><b>Last bill</b>${esc(a.stats.last_bill ? a.stats.last_bill.slice(0, 16) : '—')}</div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3>Billing <button class="btn btn-green mini" onclick="openPayment('${a.id}')">Record payment</button></h3>
+                    <div class="two">
+                        <div class="field"><label>Plan</label><select id="bPlan">${planOpts}${a.plan ? '' : '<option value="" selected>Not set</option>'}</select></div>
+                        <div class="field"><label>Price (RM / period)</label><input id="bPrice" type="number" step="0.01" value="${a.price || ''}" placeholder="${DATA.settings.default_price}"></div>
+                    </div>
+                    <div class="field"><label>Paid until</label><input id="bUntil" type="date" value="${esc(a.paid_until)}"></div>
+                    <div class="two">
+                        <div class="field"><label>Contact person</label><input id="bName" value="${esc(a.contact_name)}"></div>
+                        <div class="field"><label>Phone / WhatsApp</label><input id="bPhone" value="${esc(a.phone)}"></div>
+                    </div>
+                    <div class="field"><label>Email</label><input id="bEmail" value="${esc(a.email)}"></div>
+                    <div class="field"><label>Private notes (only you see these)</label><textarea id="bNotes">${esc(a.notes)}</textarea></div>
+                    <button class="btn btn-blue" onclick="saveBilling('${a.id}')">Save billing</button>
+                    ${pays ? `<div style="margin-top:16px"><div class="lbl">Payments</div>${pays}</div>` : ''}
+                </div>
+                <div class="panel">
+                    <h3>Sign-in help</h3>
+                    <div class="sub" style="margin-bottom:12px;">If the shop forgot its password, make a temporary one and send it to them. Tablets that are already signed in stay signed in.</div>
+                    <button class="btn btn-line" onclick="resetPassword('${a.id}')">Make temporary password</button>
+                </div>`;
+        }
+
+        async function saveBilling(id) {
+            try {
+                await api(`/owner/api/accounts/${id}/billing`, {
+                    plan: $('bPlan').value, price: $('bPrice').value, paid_until: $('bUntil').value,
+                    contact_name: $('bName').value, phone: $('bPhone').value, email: $('bEmail').value, notes: $('bNotes').value
+                });
+                toast('Billing saved'); load();
+            } catch (e) { toast(e.message); }
+        }
+
+        // ---------- modal: suspend ----------
+        function openModal(html) { $('modalBox').innerHTML = html; $('modal').classList.add('on'); }
+        function closeModal() { $('modal').classList.remove('on'); }
+
+        let pick = null;
+        function openSuspend(id, preset) {
+            const a = byId(id); pick = preset && REASONS[preset] ? preset : null; previewLang = 'en';
+            openModal(`<h3>Suspend ${esc(a.restaurant)}</h3>
+                <p class="sub" style="margin-bottom:14px;">Every tablet of this shop will show the message below and stop working until you unsuspend it. Their data stays safe.</p>
+                <div class="lbl">Reason</div>
+                ${ordered(REASONS, REASON_ORDER).map(([k, r]) => `<label class="reason ${pick === k ? 'on' : ''}" data-k="${k}"><input type="radio" name="reason" value="${k}" ${pick === k ? 'checked' : ''} onchange="pickReason('${k}')"><span>${esc(r.label)}</span></label>`).join('')}
+                <div class="field ${pick === 'other' ? '' : 'hidden'}" id="customWrap" style="margin-top:10px"><label>Message the shop will see</label><textarea id="customMsg" oninput="renderPreview()" placeholder="Type your message"></textarea></div>
+                <div class="preview" id="preview"></div>
+                <div class="field"><label>Private note (optional, only you see it)</label><input id="suspNote" placeholder="e.g. Called owner 3 Dec, promised to pay Friday"></div>
+                <div class="err" id="mErr"></div>
+                <div class="foot-actions"><button class="btn btn-line" onclick="closeModal()">Cancel</button><button class="btn btn-red" id="suspBtn" onclick="doSuspend('${id}')">Suspend account</button></div>`);
+            renderPreview();
+        }
+        function pickReason(k) {
+            pick = k;
+            document.querySelectorAll('.reason').forEach(el => el.classList.toggle('on', el.dataset.k === k));
+            $('customWrap').classList.toggle('hidden', k !== 'other');
+            renderPreview();
+        }
+        function previewTabs(fn) {
+            return `<div class="tabs">${LANGS.map(([l, n]) => `<button class="${previewLang === l ? 'on' : ''}" onclick="previewLang='${l}'; ${fn}()">${n}</button>`).join('')}</div>`;
+        }
+        function renderPreview() {
+            const box = $('preview'); if (!box) return;
+            if (!pick) { box.innerHTML = '<div class="sub">Pick a reason to see what the shop will see.</div>'; return; }
+            const r = REASONS[pick];
+            const msg = pick === 'other' ? (($('customMsg') || {}).value || '…') + CONTACT['contact_' + previewLang] : r.message[previewLang];
+            box.innerHTML = previewTabs('renderPreview') + `<div class="sub" style="margin-bottom:6px;">What the shop will see:</div><div class="ttl">${esc(r.title[previewLang])}</div><div class="msg">${esc(msg)}</div>`;
+        }
+        async function doSuspend(id) {
+            if (!pick) { $('mErr').textContent = 'Pick a reason first.'; return; }
+            $('suspBtn').disabled = true;
+            try {
+                await api(`/owner/api/accounts/${id}/suspend`, { reason: pick, custom_message: ($('customMsg') || {}).value || '', note: $('suspNote').value });
+                closeModal(); toast('Account suspended'); load();
+            } catch (e) { $('mErr').textContent = e.message; $('suspBtn').disabled = false; }
+        }
+        async function unsuspend(id) {
+            const a = byId(id);
+            if (!confirm(`Unsuspend ${a.restaurant}? Their POS will work again right away.`)) return;
+            try { await api(`/owner/api/accounts/${id}/unsuspend`, {}); toast('Account unsuspended'); load(); } catch (e) { toast(e.message); }
+        }
+
+        // ---------- modal: notice ----------
+        let npick = null;
+        function noticeText(k, lang, a) {
+            if (k === 'custom') return ($('noticeMsg') || {}).value || '…';
+            const due = a.paid_until ? new Date(a.paid_until + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+            return NOTICES[k].message[lang].replace('{due}', due).replace('{contact_' + lang + '}', CONTACT['contact_' + lang]);
+        }
+        function openNotice(id, preset) {
+            const a = byId(id); npick = preset || null; previewLang = 'en';
+            openModal(`<h3>Send a notice to ${esc(a.restaurant)}</h3>
+                <p class="sub" style="margin-bottom:14px;">A small yellow message appears on their POS. Nothing is blocked - use this as a reminder before suspending.</p>
+                ${ordered(NOTICES, NOTICE_ORDER).map(([k, n]) => `<label class="reason notice ${npick === k ? 'on' : ''}" data-k="${k}"><input type="radio" name="notice" ${npick === k ? 'checked' : ''} onchange="pickNotice('${k}', '${id}')"><span>${esc(n.label)}</span></label>`).join('')}
+                <div class="field ${npick === 'custom' ? '' : 'hidden'}" id="noticeWrap" style="margin-top:10px"><label>Your message</label><textarea id="noticeMsg" oninput="renderNoticePreview('${id}')"></textarea></div>
+                <div class="preview" id="npreview"></div>
+                <div class="err" id="mErr"></div>
+                <div class="foot-actions"><button class="btn btn-line" onclick="closeModal()">Cancel</button><button class="btn btn-blue" onclick="doNotice('${id}')">Send notice</button></div>`);
+            renderNoticePreview(id);
+        }
+        function pickNotice(k, id) {
+            npick = k;
+            document.querySelectorAll('.reason').forEach(el => el.classList.toggle('on', el.dataset.k === k));
+            $('noticeWrap').classList.toggle('hidden', k !== 'custom');
+            renderNoticePreview(id);
+        }
+        function renderNoticePreview(id) {
+            const box = $('npreview'); if (!box) return;
+            if (!npick) { box.innerHTML = '<div class="sub">Pick a notice to see what the shop will see.</div>'; return; }
+            box.innerHTML = previewTabs(`(() => renderNoticePreview('${id}'))`) + `<div class="msg">${esc(noticeText(npick, previewLang, byId(id)))}</div>`;
+        }
+        async function doNotice(id) {
+            if (!npick) { $('mErr').textContent = 'Pick a notice first.'; return; }
+            try {
+                await api(`/owner/api/accounts/${id}/notice`, { code: npick, custom_message: ($('noticeMsg') || {}).value || '' });
+                closeModal(); toast('Notice sent - it shows on their POS within a few seconds'); load();
+            } catch (e) { $('mErr').textContent = e.message; }
+        }
+        async function clearNotice(id) {
+            try { await api(`/owner/api/accounts/${id}/notice`, { code: '' }); toast('Notice removed'); load(); } catch (e) { toast(e.message); }
+        }
+
+        // ---------- modal: payment ----------
+        function openPayment(id) {
+            const a = byId(id);
+            const price = a.price || DATA.settings.default_price;
+            openModal(`<h3>Record payment · ${esc(a.restaurant)}</h3>
+                <p class="sub" style="margin-bottom:14px;">Adds time on top of their current "paid until" date${a.paid_until ? ' (' + esc(a.paid_until) + ')' : ''}.</p>
+                <div class="two">
+                    <div class="field"><label>Months</label><select id="pMonths" onchange="$('pAmount').value = (${price} * this.value * (this.value == 12 ? 10 / 12 : 1)).toFixed(2)">
+                        <option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></div>
+                    <div class="field"><label>Amount received (RM)</label><input id="pAmount" type="number" step="0.01" value="${Number(price).toFixed(2)}"></div>
+                </div>
+                <div class="field"><label>Paid by (optional)</label><input id="pMethod" placeholder="DuitNow, bank transfer, cash…"></div>
+                ${a.status === 'suspended' ? `<label class="reason on" style="border-color:var(--green)"><input type="checkbox" id="pUnsusp" checked style="accent-color:var(--green)"><span>Unsuspend the account now (if it was suspended for payment)</span></label>` : ''}
+                <div class="err" id="mErr"></div>
+                <div class="foot-actions"><button class="btn btn-line" onclick="closeModal()">Cancel</button><button class="btn btn-green" onclick="doPayment('${id}')">Save payment</button></div>`);
+        }
+        async function doPayment(id) {
+            try {
+                const r = await api(`/owner/api/accounts/${id}/payment`, {
+                    months: $('pMonths').value, amount: $('pAmount').value, method: $('pMethod').value,
+                    unsuspend: $('pUnsusp') ? $('pUnsusp').checked : true
+                });
+                closeModal(); toast(`Saved · paid until ${r.paid_until}${r.unsuspended ? ' · unsuspended' : ''}`); load();
+            } catch (e) { $('mErr').textContent = e.message; }
+        }
+
+        async function resetPassword(id) {
+            const a = byId(id);
+            if (!confirm(`Make a new temporary password for ${a.restaurant}? Their old password will stop working.`)) return;
+            try {
+                const r = await api(`/owner/api/accounts/${id}/reset-password`, {});
+                openModal(`<h3>Temporary password</h3><p class="sub">Send this to ${esc(a.restaurant)}. Username: <b>${esc(a.username)}</b></p>
+                    <div class="temp">${esc(r.temp_password)}</div>
+                    <p class="sub">It is shown only once.</p>
+                    <div class="foot-actions"><button class="btn btn-blue" onclick="closeModal()">Done</button></div>`);
+                load();
+            } catch (e) { toast(e.message); }
+        }
+
+        // ---------- activity + settings ----------
+        async function loadLog() {
+            const r = await api('/owner/api/log');
+            $('logRows').innerHTML = r.log.length ? r.log.map(l => `<tr><td class="s">${esc(l.time)}</td><td>${esc(l.restaurant || '—')}</td><td>${esc(l.action)}</td><td class="s">${esc(l.detail)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nothing yet.</td></tr>';
+        }
+        async function saveSettings() {
+            try { await api('/owner/api/settings', { support_name: $('setName').value, support_whatsapp: $('setWa').value, default_price: $('setPrice').value }); toast('Saved - reload this page to update message previews'); load(); }
+            catch (e) { toast(e.message); }
+        }
+        async function changePassword() {
+            try { await api('/owner/api/password', { current: $('pwCur').value, new: $('pwNew').value }); $('pwCur').value = $('pwNew').value = ''; toast('Password changed'); }
+            catch (e) { toast(e.message); }
+        }
+
+        function showTab(t) {
+            document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+            ['dash', 'accounts', 'log', 'settings'].forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+            if (t === 'log') loadLog();
+        }
+
+        if (!$('app').classList.contains('hidden')) {
+            load();
+            setInterval(() => { if (!$('modal').classList.contains('on')) load(); }, 30000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f7fa">
+    <title>Request e-Invoice</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
+    <style>
+        /* Same colours as the rest of the POS */
+        :root {
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --ink: #1a1a1a;
+            --text: #2c3e50;
+            --muted: #8e8e93;
+            --line: #e8ecf1;
+            --line-strong: #dce1e8;
+            --soft: #eef1f5;
+            --blue: #4A90D9;
+            --blue-dark: #357ABD;
+            --green: #27ae60;
+            --red: #e74c3c;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            min-height: 100vh;
+            padding: calc(24px + env(safe-area-inset-top)) 16px 40px;
+        }
+        button, input, select { font: inherit; }
+        button { border: none; background: none; cursor: pointer; }
+        .hidden { display: none !important; }
+        .wrap { max-width: 520px; margin: 0 auto; }
+
+        .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+        .top h1 { font-size: 1.4rem; font-weight: 500; }
+        .top .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+        .langs { display: flex; gap: 2px; padding: 3px; background: var(--soft); border-radius: 10px; flex-shrink: 0; }
+        .langs button { padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; color: #7f8c8d; }
+        .langs button.on { background: var(--card); color: var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+
+        .card {
+            background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+            padding: 20px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+        .bill-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 0.92rem; }
+        .bill-row span:first-child { color: var(--muted); }
+        .bill-row strong { font-weight: 600; color: var(--text); }
+        .bill-total { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+        .bill-total strong { color: var(--blue); font-size: 1.15rem; }
+
+        .section-title {
+            font-size: 0.75rem; font-weight: 600; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.8px; margin: 4px 0 12px;
+        }
+        .seg { display: flex; gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; margin-bottom: 14px; }
+        .seg button { flex: 1; padding: 10px 0; border-radius: 9px; font-weight: 600; font-size: 0.9rem; color: #7f8c8d; }
+        .seg button.on { background: var(--card); color: var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+
+        .field { margin-bottom: 12px; }
+        .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+        .field label .opt { font-weight: 400; }
+        .field input, .field select {
+            width: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px;
+            font-size: 1rem; color: var(--ink); background: #fff; outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(74,144,217,0.1); }
+        .field .hint { font-size: 0.76rem; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+        .row { display: flex; gap: 10px; }
+        .row .field { flex: 1; min-width: 0; }
+        .row .field.small { flex: 0 0 130px; }
+
+        .primary-btn {
+            width: 100%; padding: 15px; border-radius: 12px; background: var(--blue); color: #fff;
+            font-weight: 600; font-size: 1rem; transition: background 0.2s, opacity 0.2s;
+        }
+        .primary-btn:hover { background: var(--blue-dark); }
+        .primary-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .error { color: var(--red); font-size: 0.88rem; min-height: 20px; margin: 10px 0 4px; text-align: center; }
+        .note { color: var(--muted); font-size: 0.8rem; line-height: 1.5; text-align: center; margin-top: 12px; }
+
+        .message { text-align: center; padding: 34px 22px; }
+        .message .icon {
+            width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 16px;
+            display: grid; place-items: center; border: 2px solid var(--blue); color: var(--blue);
+        }
+        .message.ok .icon { border-color: var(--green); color: var(--green); }
+        .message .icon svg { width: 28px; height: 28px; }
+        .message h2 { font-size: 1.2rem; font-weight: 500; margin-bottom: 8px; }
+        .message p { color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+    </style>
+</head>
+<body data-token="{{ token }}">
+    <div class="wrap">
+        <div class="top">
+            <div>
+                <h1 data-t="Request e-Invoice">Request e-Invoice</h1>
+                <div class="sub" id="restaurantName"></div>
+            </div>
+            <div class="langs" role="group" aria-label="Language">
+                <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
+                <button type="button" data-lang="zh" onclick="setLang('zh')">中文</button>
+                <button type="button" data-lang="ms" onclick="setLang('ms')">BM</button>
+            </div>
+        </div>
+
+        <div class="card" id="loading"><div class="message"><p data-t="Loading…">Loading…</p></div></div>
+
+        <!-- Shown when the link can't be used (wrong link, old month, already requested...) -->
+        <div class="card hidden" id="stateBox">
+            <div class="message">
+                <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+                <h2 id="stateTitle"></h2>
+                <p id="stateText"></p>
+            </div>
+        </div>
+
+        <!-- Success -->
+        <div class="card hidden" id="doneBox">
+            <div class="message ok">
+                <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+                <h2 data-t="Request sent!">Request sent!</h2>
+                <p id="doneText"></p>
+            </div>
+        </div>
+
+        <div id="formArea" class="hidden">
+            <div class="card">
+                <div class="section-title" data-t="Your bill">Your bill</div>
+                <div class="bill-row"><span data-t="Receipt No">Receipt No</span><strong id="billNo"></strong></div>
+                <div class="bill-row"><span data-t="Date">Date</span><strong id="billDate"></strong></div>
+                <div class="bill-row bill-total"><span data-t="Total">Total</span><strong id="billTotal"></strong></div>
+            </div>
+
+            <form class="card" id="form" onsubmit="submitRequest(event)" novalidate>
+                <div class="section-title" data-t="Your details">Your details</div>
+                <div class="seg" role="group">
+                    <button type="button" data-type="individual" class="on" onclick="setType('individual')" data-t="Individual">Individual</button>
+                    <button type="button" data-type="company" onclick="setType('company')" data-t="Company">Company</button>
+                </div>
+
+                <div class="field">
+                    <label for="fName" id="nameLabel" data-t="Full name (as in IC)">Full name (as in IC)</label>
+                    <input id="fName" maxlength="150" autocomplete="name">
+                </div>
+                <div class="field">
+                    <label for="fTin"><span data-t="Tax Identification Number (TIN)">Tax Identification Number (TIN)</span> <span class="opt" id="tinOptional" data-t="(optional)">(optional)</span></label>
+                    <input id="fTin" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="IG12345678910">
+                    <div class="hint" id="tinHint" data-t="You can find your TIN on MyTax. Leave empty if you don't know it.">You can find your TIN on MyTax. Leave empty if you don't know it.</div>
+                </div>
+                <div class="row">
+                    <div class="field small">
+                        <label for="fIdType" data-t="ID type">ID type</label>
+                        <select id="fIdType">
+                            <option value="NRIC" data-t="MyKad">MyKad</option>
+                            <option value="BRN" data-t="SSM / BRN">SSM / BRN</option>
+                            <option value="PASSPORT" data-t="Passport">Passport</option>
+                            <option value="ARMY" data-t="Army ID">Army ID</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="fIdNo" data-t="ID number">ID number</label>
+                        <input id="fIdNo" maxlength="30" spellcheck="false">
+                    </div>
+                </div>
+                <div class="field hidden" id="sstField">
+                    <label for="fSst"><span data-t="SST registration number">SST registration number</span> <span class="opt" data-t="(optional)">(optional)</span></label>
+                    <input id="fSst" maxlength="40" spellcheck="false">
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="fEmail" data-t="Email">Email</label>
+                        <input id="fEmail" type="email" maxlength="120" autocomplete="email">
+                    </div>
+                    <div class="field">
+                        <label for="fPhone" data-t="Phone">Phone</label>
+                        <input id="fPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="0123456789">
+                    </div>
+                </div>
+
+                <div class="section-title" style="margin-top:8px;" data-t="Address">Address</div>
+                <div class="field">
+                    <label for="fAddress" data-t="Street address">Street address</label>
+                    <input id="fAddress" maxlength="200" autocomplete="street-address">
+                </div>
+                <div class="row">
+                    <div class="field small">
+                        <label for="fPostcode" data-t="Postcode">Postcode</label>
+                        <input id="fPostcode" inputmode="numeric" maxlength="5" autocomplete="postal-code">
+                    </div>
+                    <div class="field">
+                        <label for="fCity" data-t="City">City</label>
+                        <input id="fCity" maxlength="60" autocomplete="address-level2">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="fState" data-t="State">State</label>
+                    <select id="fState"></select>
+                </div>
+
+                <div class="error" id="errorMsg" role="alert"></div>
+                <button type="submit" class="primary-btn" id="submitBtn" data-t="Send request">Send request</button>
+                <div class="note" data-t="The restaurant will issue your e-Invoice through LHDN MyInvois and send it to your email.">The restaurant will issue your e-Invoice through LHDN MyInvois and send it to your email.</div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const TOKEN = document.body.dataset.token || '';
+        const API = '/api/einvoice-request/' + encodeURIComponent(TOKEN);
+        const I18N = {
+            "Request e-Invoice": ["申请电子发票", "Mohon e-Invois"],
+            "Loading…": ["加载中…", "Memuatkan…"],
+            "Your bill": ["您的账单", "Bil anda"],
+            "Receipt No": ["收据号码", "No. Resit"],
+            "Date": ["日期", "Tarikh"],
+            "Total": ["总额", "Jumlah"],
+            "Your details": ["您的资料", "Butiran anda"],
+            "Individual": ["个人", "Individu"],
+            "Company": ["公司", "Syarikat"],
+            "Full name (as in IC)": ["全名（与身份证相同）", "Nama penuh (seperti dalam IC)"],
+            "Company name (as in SSM)": ["公司名称（与 SSM 相同）", "Nama syarikat (seperti dalam SSM)"],
+            "Tax Identification Number (TIN)": ["税务识别号码（TIN）", "Nombor Pengenalan Cukai (TIN)"],
+            "(optional)": ["（可选）", "(pilihan)"],
+            "You can find your TIN on MyTax. Leave empty if you don't know it.": ["您可以在 MyTax 查看您的 TIN。如果不知道可以留空。", "Anda boleh semak TIN di MyTax. Biarkan kosong jika tidak tahu."],
+            "Your company's TIN is required.": ["必须填写公司的 TIN。", "TIN syarikat diperlukan."],
+            "ID type": ["证件类型", "Jenis ID"],
+            "MyKad": ["身份证 MyKad", "MyKad"],
+            "SSM / BRN": ["SSM / 商业注册号", "SSM / BRN"],
+            "Passport": ["护照", "Pasport"],
+            "Army ID": ["军人证", "Kad Tentera"],
+            "ID number": ["证件号码", "Nombor ID"],
+            "SST registration number": ["SST 注册号码", "Nombor pendaftaran SST"],
+            "Email": ["电邮", "E-mel"],
+            "Phone": ["电话", "Telefon"],
+            "Address": ["地址", "Alamat"],
+            "Street address": ["街道地址", "Alamat jalan"],
+            "Postcode": ["邮编", "Poskod"],
+            "City": ["城市", "Bandar"],
+            "State": ["州属", "Negeri"],
+            "Choose a state": ["请选择州属", "Pilih negeri"],
+            "Send request": ["提交申请", "Hantar permohonan"],
+            "Sending…": ["提交中…", "Menghantar…"],
+            "The restaurant will issue your e-Invoice through LHDN MyInvois and send it to your email.": ["餐厅会通过 LHDN MyInvois 开出您的电子发票，并发送到您的电邮。", "Restoran akan mengeluarkan e-Invois anda melalui LHDN MyInvois dan menghantarnya ke e-mel anda."],
+            "Request sent!": ["申请已提交！", "Permohonan dihantar!"],
+            "The restaurant will send your e-Invoice to": ["餐厅会把电子发票发送到", "Restoran akan menghantar e-Invois anda ke"],
+            "This link isn't valid": ["这个链接无效", "Pautan ini tidak sah"],
+            "Please scan the QR code on your receipt again, or ask the staff.": ["请重新扫描收据上的二维码，或询问店员。", "Sila imbas semula kod QR pada resit anda, atau tanya kakitangan."],
+            "Already requested": ["已经申请过了", "Sudah dimohon"],
+            "An e-Invoice has already been requested for this bill.": ["这张账单已经申请过电子发票。", "e-Invois untuk bil ini sudah dimohon."],
+            "Request period has ended": ["申请期限已过", "Tempoh permohonan sudah tamat"],
+            "e-Invoices can only be requested in the same month as the meal. Please contact the restaurant.": ["电子发票只能在用餐当月申请。请联系餐厅。", "e-Invois hanya boleh dimohon dalam bulan yang sama dengan hidangan. Sila hubungi restoran."],
+            "Not available": ["暂不提供", "Tidak tersedia"],
+            "This restaurant isn't taking e-Invoice requests here right now. Please ask the staff.": ["这家餐厅目前没有通过这里接受电子发票申请。请询问店员。", "Restoran ini tidak menerima permohonan e-Invois di sini buat masa ini. Sila tanya kakitangan."],
+            "Please enter your name.": ["请输入名字。", "Sila masukkan nama."],
+            "Please check your TIN (letters and numbers only).": ["请检查您的 TIN（只能是字母和数字）。", "Sila semak TIN anda (huruf dan nombor sahaja)."],
+            "Companies must enter their TIN.": ["公司必须填写 TIN。", "Syarikat mesti mengisi TIN."],
+            "Please enter your ID number.": ["请输入证件号码。", "Sila masukkan nombor ID."],
+            "Please enter a valid email.": ["请输入有效的电邮。", "Sila masukkan e-mel yang sah."],
+            "Please enter a valid phone number.": ["请输入有效的电话号码。", "Sila masukkan nombor telefon yang sah."],
+            "Please fill in your full address (5-digit postcode).": ["请填写完整地址（5 位数邮编）。", "Sila isi alamat penuh (poskod 5 digit)."],
+            "Could not send. Please try again.": ["提交失败，请再试一次。", "Tidak dapat dihantar. Sila cuba lagi."],
+            "No connection. Please check your internet and try again.": ["没有网络。请检查网络后再试一次。", "Tiada sambungan. Sila semak internet anda dan cuba lagi."]
+        };
+        const ERRORS = {
+            name: 'Please enter your name.',
+            tin: 'Please check your TIN (letters and numbers only).',
+            tin_required: 'Companies must enter their TIN.',
+            id: 'Please enter your ID number.',
+            email: 'Please enter a valid email.',
+            phone: 'Please enter a valid phone number.',
+            address: 'Please fill in your full address (5-digit postcode).'
+        };
+        const STATES_TEXT = {
+            invalid: ["This link isn't valid", 'Please scan the QR code on your receipt again, or ask the staff.'],
+            requested: ['Already requested', 'An e-Invoice has already been requested for this bill.'],
+            expired: ['Request period has ended', 'e-Invoices can only be requested in the same month as the meal. Please contact the restaurant.'],
+            disabled: ['Not available', "This restaurant isn't taking e-Invoice requests here right now. Please ask the staff."]
+        };
+        let lang = 'en';
+        let buyerType = 'individual';
+        let info = null;
+        let shownState = null;
+        let doneEmail = '';
+        let lastError = '';
+
+        function $(id) { return document.getElementById(id); }
+        function t(text) {
+            if (lang === 'en') return text;
+            const hit = I18N[text];
+            return hit ? hit[lang === 'zh' ? 0 : 1] : text;
+        }
+
+        function setLang(l) {
+            lang = ['en', 'zh', 'ms'].includes(l) ? l : 'en';
+            try { localStorage.setItem('okpos-customer-lang', lang); } catch (e) {}
+            document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+            document.querySelectorAll('.langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+            document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+            document.title = t('Request e-Invoice');
+            setType(buyerType);
+            fillStates();
+            if (shownState) showState(shownState);
+            if (doneEmail) $('doneText').textContent = t('The restaurant will send your e-Invoice to') + ' ' + doneEmail + '.';
+            if (lastError) $('errorMsg').textContent = t(lastError);
+        }
+
+        function setType(type) {
+            buyerType = type === 'company' ? 'company' : 'individual';
+            document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.type === buyerType));
+            const company = buyerType === 'company';
+            $('nameLabel').textContent = t(company ? 'Company name (as in SSM)' : 'Full name (as in IC)');
+            $('tinOptional').classList.toggle('hidden', company);
+            $('tinHint').textContent = t(company ? "Your company's TIN is required." : "You can find your TIN on MyTax. Leave empty if you don't know it.");
+            $('sstField').classList.toggle('hidden', !company);
+            if (company && $('fIdType').value === 'NRIC') $('fIdType').value = 'BRN';
+            if (!company && $('fIdType').value === 'BRN') $('fIdType').value = 'NRIC';
+        }
+
+        function fillStates() {
+            const sel = $('fState');
+            const current = sel.value;
+            const states = (info && info.states) || {};
+            sel.innerHTML = `<option value="">${t('Choose a state')}</option>` +
+                Object.keys(states).map(code => `<option value="${code}">${states[code]}</option>`).join('');
+            sel.value = current;
+        }
+
+        function showState(state) {
+            shownState = state;
+            const text = STATES_TEXT[state] || STATES_TEXT.invalid;
+            $('loading').classList.add('hidden');
+            $('formArea').classList.add('hidden');
+            $('stateBox').classList.remove('hidden');
+            $('stateTitle').textContent = t(text[0]);
+            $('stateText').textContent = t(text[1]);
+        }
+
+        async function load() {
+            try {
+                const res = await fetch(API, { cache: 'no-store' });
+                info = await res.json().catch(() => ({ state: 'invalid' }));
+            } catch (e) {
+                info = null;
+            }
+            if (!info) { showState('invalid'); return; }
+            if (info.restaurant_name) $('restaurantName').textContent = info.restaurant_name;
+            fillStates();
+            if (info.state !== 'open') { showState(info.state); return; }
+            $('billNo').textContent = info.receipt_no;
+            $('billDate').textContent = info.bill_date;
+            $('billTotal').textContent = (info.currency || 'RM') + Number(info.total).toFixed(2);
+            $('loading').classList.add('hidden');
+            $('formArea').classList.remove('hidden');
+        }
+
+        function setError(msg) {
+            lastError = msg || '';
+            $('errorMsg').textContent = msg ? t(msg) : '';
+        }
+
+        async function submitRequest(e) {
+            e.preventDefault();
+            const body = {
+                type: buyerType,
+                name: $('fName').value.trim(),
+                tin: $('fTin').value.trim(),
+                id_type: $('fIdType').value,
+                id_no: $('fIdNo').value.trim(),
+                sst_no: buyerType === 'company' ? $('fSst').value.trim() : '',
+                email: $('fEmail').value.trim(),
+                phone: $('fPhone').value.trim(),
+                address: $('fAddress').value.trim(),
+                postcode: $('fPostcode').value.trim(),
+                city: $('fCity').value.trim(),
+                state: $('fState').value
+            };
+            // Quick checks before sending (the server checks again).
+            if (!body.name) return setError(ERRORS.name);
+            if (buyerType === 'company' && !body.tin) return setError(ERRORS.tin_required);
+            if (body.tin && !/^[A-Za-z0-9]{5,20}$/.test(body.tin.replace(/\s/g, ''))) return setError(ERRORS.tin);
+            if (!body.id_no) return setError(ERRORS.id);
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)) return setError(ERRORS.email);
+            if (!/^[0-9+\- ]{7,20}$/.test(body.phone)) return setError(ERRORS.phone);
+            if (!body.address || !body.city || !body.state || !/^\d{5}$/.test(body.postcode)) return setError(ERRORS.address);
+            setError('');
+
+            const btn = $('submitBtn');
+            btn.disabled = true;
+            btn.textContent = t('Sending…');
+            try {
+                const res = await fetch(API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.status === 'success') {
+                    doneEmail = body.email;
+                    $('formArea').classList.add('hidden');
+                    $('doneBox').classList.remove('hidden');
+                    $('doneText').textContent = t('The restaurant will send your e-Invoice to') + ' ' + doneEmail + '.';
+                    return;
+                }
+                if (STATES_TEXT[data.error]) { showState(data.error); return; }
+                setError(ERRORS[data.error] || 'Could not send. Please try again.');
+            } catch (err) {
+                setError('No connection. Please check your internet and try again.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = t('Send request');
+            }
+        }
+
+        $('fTin').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
+        $('fPostcode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+
+        // Start in the language the customer chose on the ordering page, or their phone's language.
+        let startLang = 'en';
+        try { startLang = localStorage.getItem('okpos-customer-lang') || ''; } catch (e) {}
+        if (!startLang) {
+            const nav = (navigator.language || '').toLowerCase();
+            startLang = nav.startsWith('zh') ? 'zh' : (nav.startsWith('ms') ? 'ms' : 'en');
+        }
+        setLang(startLang);
+        load();
+    </script>
+</body>
+</html>
