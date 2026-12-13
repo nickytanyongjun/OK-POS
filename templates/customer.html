@@ -525,6 +525,7 @@
             "Standard": ["标准", "Standard"],
             "Noodles": ["面类", "Mi"],
             "Pick 1 or 2": ["选 1 或 2 种", "Pilih 1 atau 2"],
+            "Pick 1": ["选 1 项", "Pilih 1"],
             "Size": ["份量", "Saiz"],
             "Add-ons": ["加料", "Tambahan"],
             "Pick at least 1": ["至少选 1 样", "Pilih sekurang-kurangnya 1"],
@@ -882,7 +883,9 @@
                 return;
             }
             sheetItem = m;
-            sheetSel = { size: Object.keys(m.sizes || {})[0] || '', noodles: [], toppings: [], qty: 1 };
+            // Only pre-pick the size when there's just one; otherwise the customer chooses.
+            const sizeKeys = Object.keys(m.sizes || {});
+            sheetSel = { size: sizeKeys.length === 1 ? sizeKeys[0] : '', noodles: [], toppings: [], qty: 1 };
             renderSheet();
             $('itemSheet').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
@@ -900,6 +903,10 @@
             const oldBody = document.querySelector('#itemSheetInner .sheet-body');
             const keepScroll = oldBody ? oldBody.scrollTop : 0;
             const sizes = Object.keys(m.sizes || {});
+            // Before a size is picked, show the starting price ("from RM...").
+            const fromPrice = money(minPrice(m) + unitPrice(m, Object.assign({}, s, { size: '' })));
+            const headPrice = s.size ? money(unitPrice(m, s))
+                : (lang === 'zh' ? fromPrice + ' ' + esc(t('from')) : esc(t('from')) + ' ' + fromPrice);
 
             const bigPhoto = photoUrl(m);
             let html = bigPhoto
@@ -908,10 +915,10 @@
                         <button class="icon-btn" onclick="closeItemSheet()" aria-label="${esc(t('Close'))}">×</button>
                     </div>
                     <div class="sheet-head">
-                        <div><h2>${esc(m.name)}</h2><div class="muted">${money(unitPrice(m, s))}</div></div>
+                        <div><h2>${esc(m.name)}</h2><div class="muted">${headPrice}</div></div>
                     </div><div class="sheet-body">`
                 : `<div class="sheet-head">
-                        <div><h2>${esc(m.name)}</h2><div class="muted">${money(unitPrice(m, s))}</div></div>
+                        <div><h2>${esc(m.name)}</h2><div class="muted">${headPrice}</div></div>
                         <button class="icon-btn" onclick="closeItemSheet()" aria-label="${esc(t('Close'))}">×</button>
                     </div><div class="sheet-body">`;
 
@@ -927,7 +934,7 @@
 
             if (sizes.length > 1) {
                 html += `<div class="opt-group">
-                    <div class="opt-title">${esc(t('Size'))}</div>
+                    <div class="opt-title">${esc(t('Size'))} <span class="req">${esc(t('Pick 1'))}</span></div>
                     <div class="chips">` +
                     sizes.map((z, i) =>
                         `<button type="button" class="chip${s.size === z ? ' on' : ''}" onclick="pickSize(${i})">${esc(t(z))}<span class="chip-price">${money(m.sizes[z])}</span></button>`
@@ -953,7 +960,7 @@
                         <span>${s.qty}</span>
                         <button type="button" onclick="changeSheetQty(1)" aria-label="${esc(t('More'))}">+</button>
                     </div>
-                    <button class="primary-btn" onclick="addSheetItem()">${esc(t('Add'))} · ${money(unitPrice(m, s) * s.qty)}</button>
+                    <button class="primary-btn" onclick="addSheetItem()">${esc(t('Add'))}${s.size ? ' · ' + money(unitPrice(m, s) * s.qty) : ''}</button>
                 </div>`;
 
             $('itemSheetInner').innerHTML = html;
@@ -992,8 +999,8 @@
             const m = sheetItem;
             const s = sheetSel;
             if (needsNoodles(m) && s.noodles.length === 0) { renderSheet('Please pick at least one noodle.'); return; }
-            if (needsAddon(m) && s.toppings.length === 0) { renderSheet('Please pick at least one add-on.'); return; }
             if (!s.size) { renderSheet('Please pick a size.'); return; }
+            if (needsAddon(m) && s.toppings.length === 0) { renderSheet('Please pick at least one add-on.'); return; }
 
             const noodles = (m.noodles || []).filter(n => s.noodles.includes(n));
             const toppings = (m.toppings || []).map(t => t.name).filter(n => s.toppings.includes(n));
